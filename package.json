@@ -1,0 +1,6 @@
+{
+  "name": "tostao",
+  "private": true,
+  "description": "Finanças pessoais com Open Finance (Meu Pluggy) — Vercel + Supabase",
+  "engines": { "node": ">=18" }
+}

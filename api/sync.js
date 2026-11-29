@@ -1,0 +1,193 @@
+// Sincroniza contas e transações do Meu Pluggy (Open Finance) com o Supabase.
+// Roda sozinho uma vez por dia (cron da Vercel) e também pelo botão "Bancos" do app.
+const TC = require('../public/categorize.js');
+
+const PLUGGY = 'https://api.pluggy.ai';
+const env = (k) => {
+  const v = process.env[k];
+  if (!v) throw new HttpError(500, `Variável ${k} não configurada na Vercel`);
+  return v.trim();
+};
+class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
+
+async function j(url, opts = {}) {
+  const r = await fetch(url, opts);
+  const text = await r.text();
+  let body; try { body = text ? JSON.parse(text) : null; } catch { body = text; }
+  if (!r.ok) {
+    const msg = (body && (body.message || body.msg || body.error_description || body.error)) || text || r.statusText;
+    throw new HttpError(502, `${new URL(url).host} respondeu ${r.status}: ${String(msg).slice(0, 200)}`);
+  }
+  return body;
+}
+
+// ---------- Supabase (REST com a service role, só no servidor) ----------
+function sb() {
+  const url = env('SUPABASE_URL').replace(/\/$/, '');
+  const key = env('SUPABASE_SERVICE_ROLE_KEY');
+  const h = { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };
+  return {
+    async userFromToken(token) {
+      return j(`${url}/auth/v1/user`, { headers: { apikey: env('SUPABASE_ANON_KEY'), Authorization: `Bearer ${token}` } });
+    },
+    async userByEmail(email) {
+      for (let page = 1; page <= 10; page++) {
+        const r = await j(`${url}/auth/v1/admin/users?page=${page}&per_page=100`, { headers: h });
+        const users = r.users || [];
+        const u = users.find((x) => (x.email || '').toLowerCase() === email.toLowerCase());
+        if (u) return u;
+        if (users.length < 100) break;
+      }
+      return null;
+    },
+    async getSettings(uid) {
+      const rows = await j(`${url}/rest/v1/settings?user_id=eq.${uid}&select=data`, { headers: h });
+      return (rows[0] && rows[0].data) || {};
+    },
+    async saveSettings(uid, data) {
+      await j(`${url}/rest/v1/settings?on_conflict=user_id`, {
+        method: 'POST',
+        headers: { ...h, Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify({ user_id: uid, data, updated_at: new Date().toISOString() }),
+      });
+    },
+    // Insere só transações novas; as que já existem (inclusive as que você editou) ficam como estão.
+    async insertNew(rows) {
+      let n = 0;
+      for (let i = 0; i < rows.length; i += 500) {
+        const out = await j(`${url}/rest/v1/transactions?on_conflict=user_id,id&select=id`, {
+          method: 'POST',
+          headers: { ...h, Prefer: 'resolution=ignore-duplicates,return=representation' },
+          body: JSON.stringify(rows.slice(i, i + 500)),
+        });
+        n += Array.isArray(out) ? out.length : 0;
+      }
+      return n;
+    },
+  };
+}
+
+// ---------- Pluggy ----------
+async function pluggyKey() {
+  const r = await j(`${PLUGGY}/auth`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ clientId: env('PLUGGY_CLIENT_ID'), clientSecret: env('PLUGGY_CLIENT_SECRET') }),
+  });
+  return r.apiKey;
+}
+const P = (key, path) => j(`${PLUGGY}${path}`, { headers: { 'X-API-KEY': key, Accept: 'application/json' } });
+
+function accountName(acc) {
+  const raw = acc.marketingName || acc.name || 'Conta';
+  const isCard = acc.type === 'CREDIT';
+  let name = TC.titleCase(raw);
+  if (isCard && !/cart/i.test(name)) name += ' cartão';
+  if (!isCard && !/conta/i.test(name)) name += ' conta';
+  return name.slice(0, 40);
+}
+const day = (iso) => String(iso || '').slice(0, 10);
+
+async function runSync(uid, days) {
+  const db = sb();
+  const settings = await db.getSettings(uid);
+  const rules = settings.rules || {};
+  const first = !settings.lastSync;
+  const span = days || (first ? 365 : 45);
+  const from = new Date(Date.now() - span * 864e5).toISOString().slice(0, 10);
+  const to = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+
+  const key = await pluggyKey();
+  const items = env('PLUGGY_ITEM_IDS').split(',').map((s) => s.trim()).filter(Boolean);
+  const cards = { ...(settings.cards || {}) };
+  const balances = { ...(settings.balances || {}) };
+  const rows = [];
+  const report = [];
+
+  for (const item of items) {
+    const accs = (await P(key, `/accounts?itemId=${encodeURIComponent(item)}`)).results || [];
+    for (const acc of accs) {
+      const name = accountName(acc);
+      if ((settings.removedAcc || {})[name]) continue; // conta que você removeu no app
+      const isCard = acc.type === 'CREDIT';
+      if (isCard) {
+        const cd = acc.creditData || {};
+        const prev = cards[name] || {};
+        const c = { close: prev.close || 1, due: prev.due || 10, limit: prev.limit || 0 };
+        if (cd.balanceCloseDate) c.close = +day(cd.balanceCloseDate).slice(8, 10);
+        if (cd.balanceDueDate) c.due = +day(cd.balanceDueDate).slice(8, 10);
+        if (cd.creditLimit) c.limit = Number(cd.creditLimit);
+        c.color = prev.color || TC.bankColor(name);
+        if (!c.color) delete c.color;
+        cards[name] = c;
+      } else if (typeof acc.balance === 'number') {
+        balances[name] = acc.balance;
+      }
+      let page = 1, pages = 1, n = 0;
+      while (page <= pages && page <= 40) {
+        const r = await P(key, `/transactions?accountId=${encodeURIComponent(acc.id)}&from=${from}&to=${to}&pageSize=500&page=${page}`);
+        pages = r.totalPages || 1;
+        for (const t of r.results || []) {
+          let amt = Math.abs(Number(t.amount) || 0);
+          if (t.type === 'DEBIT') amt = -amt;
+          amt = Math.round(amt * 100) / 100;
+          const rawDesc = (t.merchant && (t.merchant.businessName || t.merchant.name)) || t.description || 'Sem descrição';
+          const desc = TC.cleanDesc(rawDesc);
+          const meta = t.creditCardMetadata || {};
+          let inst = null;
+          if (meta.totalInstallments > 1) inst = { n: meta.installmentNumber || 1, of: meta.totalInstallments };
+          else inst = TC.instOf(t.description || '');
+          rows.push({
+            user_id: uid,
+            id: 'p' + String(t.id).slice(0, 60),
+            date: day(t.date),
+            description: desc,
+            amount: amt,
+            account: name,
+            cat: TC.catOf(desc, amt, t.category, rules),
+            inst,
+            manual: false,
+            source: 'pluggy',
+          });
+          n++;
+        }
+        page++;
+      }
+      report.push({ conta: name, transacoes: n });
+    }
+  }
+
+  const novas = rows.length ? await db.insertNew(rows) : 0;
+  const now = new Date().toISOString();
+  const fresh = await db.getSettings(uid); // relê para não apagar algo que o app salvou no meio do caminho
+  await db.saveSettings(uid, { ...fresh, cards: { ...(fresh.cards || {}), ...cards }, balances, lastSync: now, lastSyncNew: novas });
+  return { ok: true, novas, lidas: rows.length, contas: report, desde: from, em: now };
+}
+
+module.exports = async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const auth = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+    if (!auth) throw new HttpError(401, 'Sem autorização');
+    const owner = env('OWNER_EMAIL').toLowerCase();
+    let uid;
+    if (process.env.CRON_SECRET && auth === process.env.CRON_SECRET.trim()) {
+      const u = await sb().userByEmail(owner);
+      if (!u) throw new HttpError(404, `Usuário ${owner} não existe no Supabase`);
+      uid = u.id;
+    } else {
+      let u;
+      try { u = await sb().userFromToken(auth); } catch { throw new HttpError(401, 'Sessão inválida, entre de novo'); }
+      if (!u || (u.email || '').toLowerCase() !== owner) throw new HttpError(403, 'Este usuário não pode sincronizar');
+      uid = u.id;
+    }
+    const days = Math.min(730, Math.max(0, parseInt((req.query && req.query.dias) || '0', 10) || 0));
+    const out = await runSync(uid, days);
+    res.status(200).json(out);
+  } catch (e) {
+    console.error(e);
+    res.status(e.status || 500).json({ ok: false, error: e.message || 'Erro' });
+  }
+};
+module.exports.runSync = runSync;
+module.exports.accountName = accountName;
