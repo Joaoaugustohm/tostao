@@ -78,7 +78,20 @@ async function pluggyKey() {
   });
   return r.apiKey;
 }
-const P = (key, path) => j(`${PLUGGY}${path}`, { headers: { 'X-API-KEY': key, Accept: 'application/json' } });
+const P = async (key, path) => {
+  const t0 = Date.now();
+  for (let tries = 0; ; tries++) {
+    try {
+      const r = await j(`${PLUGGY}${path}`, { headers: { 'X-API-KEY': key, Accept: 'application/json' }, signal: AbortSignal.timeout(90000) });
+      if (path.startsWith('/v2/transactions')) console.log('page', JSON.stringify({ ms: Date.now() - t0, n: (r.results || []).length, next: !!r.next }));
+      return r;
+    } catch (e) {
+      const retry = tries < 1 && (e.name === 'TimeoutError' || /respondeu 50[234]/.test(e.message || ''));
+      if (!retry) throw e;
+      console.log('retry', path.split('?')[0], e.message);
+    }
+  }
+};
 
 function bankLabel(accs) {
   const b = accs.find((a) => a.type === 'BANK') || accs[0] || {};
@@ -119,7 +132,7 @@ async function runSync(uid, days) {
   const rows = [];
   const report = [];
 
-  for (const item of items) {
+  await Promise.all(items.map(async (item) => {
     try { const it = await P(key, `/items/${encodeURIComponent(item)}`); console.log('item', JSON.stringify({ id: item, status: it.status, executionStatus: it.executionStatus, lastUpdatedAt: it.lastUpdatedAt, error: it.error && (it.error.code || it.error.message) })); } catch (e) { console.log('item', item, 'erro ao ler status:', e.message); }
     const accs = (await P(key, `/accounts?itemId=${encodeURIComponent(item)}`)).results || [];
     const names = accountNames(accs);
@@ -173,7 +186,7 @@ async function runSync(uid, days) {
       }
       report.push({ conta: name, transacoes: n });
     }
-  }
+  }));
 
   console.log('sync', JSON.stringify({ desde: from, itens: items.length, contas: report, lidas: rows.length }));
   const novas = rows.length ? await db.insertNew(rows) : 0;
