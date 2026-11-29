@@ -107,6 +107,7 @@ async function runSync(uid, days) {
   const report = [];
 
   for (const item of items) {
+    try { const it = await P(key, `/items/${encodeURIComponent(item)}`); console.log('item', JSON.stringify({ id: item, status: it.status, executionStatus: it.executionStatus, lastUpdatedAt: it.lastUpdatedAt, error: it.error && (it.error.code || it.error.message) })); } catch (e) { console.log('item', item, 'erro ao ler status:', e.message); }
     const accs = (await P(key, `/accounts?itemId=${encodeURIComponent(item)}`)).results || [];
     for (const acc of accs) {
       const name = accountName(acc);
@@ -159,6 +160,7 @@ async function runSync(uid, days) {
     }
   }
 
+  console.log('sync', JSON.stringify({ desde: from, itens: items.length, contas: report, lidas: rows.length }));
   const novas = rows.length ? await db.insertNew(rows) : 0;
   const now = new Date().toISOString();
   const fresh = await db.getSettings(uid); // relê para não apagar algo que o app salvou no meio do caminho

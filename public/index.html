@@ -353,7 +353,7 @@ function loadDemo(){S.demo=true;S.txs=demoData();S.cards={'Cartão Nubank':{clos
 
 /* ---------- storage: private per-person docs in the artifact db, else this browser ---------- */
 let SB=null,UID=null,MODE='mem',savedTx=new Map(),savedSettings='',saving=Promise.resolve();
-const settingsObj=()=>({budgets:S.budgets,cards:S.demo?{}:S.cards,rules:S.rules,balances:S.demo?{}:S.balances,subIgnore:S.subIgnore,subForce:S.subForce,notCard:S.notCard,removedAcc:S.removedAcc,lastSync:S.lastSync||null,v:2});
+const settingsObj=()=>({budgets:S.budgets,cards:S.demo?(S.srvCards||{}):S.cards,rules:S.rules,balances:S.demo?(S.srvBalances||{}):S.balances,subIgnore:S.subIgnore,subForce:S.subForce,notCard:S.notCard,removedAcc:S.removedAcc,lastSync:S.lastSync||null,v:2});
 const txRow=t=>({user_id:UID,id:t.id,date:t.date,description:t.desc,amount:t.amount,account:t.account,cat:t.cat,inst:t.inst||null,manual:!!t.manual,source:t.source||'app'});
 function persist(){saving=saving.then(doPersist).catch(e=>{console.error(e);toast('Não consegui salvar agora. Verifique a internet.')})}
 async function doPersist(){
@@ -362,7 +362,7 @@ async function doPersist(){
   if(st!==savedSettings){
     const {data:sv}=await SB.from('settings').select('data').eq('user_id',UID).maybeSingle();
     const d=sv&&sv.data;
-    if(d&&d.lastSync&&(!S.lastSync||d.lastSync>S.lastSync)){S.lastSync=d.lastSync;if(!S.demo){S.balances=d.balances||S.balances;for(const [n,c] of Object.entries(d.cards||{}))if(!S.cards[n])S.cards[n]=c}st=JSON.stringify(settingsObj())}const {error}=await SB.from('settings').upsert({user_id:UID,data:JSON.parse(st),updated_at:new Date().toISOString()});if(error)throw error;savedSettings=st}
+    if(d&&d.lastSync&&(!S.lastSync||d.lastSync>S.lastSync)){S.lastSync=d.lastSync;S.srvCards=d.cards||S.srvCards;S.srvBalances=d.balances||S.srvBalances;if(!S.demo){S.balances=d.balances||S.balances;for(const [n,c] of Object.entries(d.cards||{}))if(!S.cards[n])S.cards[n]=c}st=JSON.stringify(settingsObj())}const {error}=await SB.from('settings').upsert({user_id:UID,data:JSON.parse(st),updated_at:new Date().toISOString()});if(error)throw error;savedSettings=st}
   if(S.demo)return;
   const cur=new Map(S.txs.map(t=>[t.id,t])),up=[];
   for(const [id,t] of cur){const r=txRow(t),j=JSON.stringify(r);if(savedTx.get(id)!==j)up.push([r,j])}
@@ -375,6 +375,7 @@ async function loadData(){
   const {data:st,error:e1}=await SB.from('settings').select('data').eq('user_id',UID).maybeSingle();
   if(e1)throw e1;
   const d=(st&&st.data)||{};
+  S.srvCards=d.cards||{};S.srvBalances=d.balances||{};
   S.budgets=d.budgets||{};S.cards=d.cards||{};S.rules=d.rules||{};S.balances=d.balances||{};S.subIgnore=d.subIgnore||{};S.subForce=d.subForce||{};S.notCard=d.notCard||{};S.removedAcc=d.removedAcc||{};S.lastSync=d.lastSync||null;S.budgetsDemo=false;
   savedSettings=JSON.stringify(settingsObj());
   const rows=[];
