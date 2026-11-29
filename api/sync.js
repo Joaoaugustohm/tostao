@@ -140,15 +140,16 @@ async function runSync(uid, days) {
       } else if (typeof acc.balance === 'number') {
         balances[name] = acc.balance;
       }
-      let page = 1, pages = 1, n = 0;
-      while (page <= pages && page <= 40) {
-        const r = await P(key, `/transactions?accountId=${encodeURIComponent(acc.id)}&from=${from}&to=${to}&pageSize=500&page=${page}`);
-        pages = r.totalPages || 1;
+      // GET /v2/transactions com paginação por cursor: "next" é a query string da próxima página.
+      let next = `?accountId=${encodeURIComponent(acc.id)}&dateFrom=${from}&dateTo=${to}`, n = 0, guard = 0;
+      while (next && guard++ < 80) {
+        const path = next.startsWith('http') ? (() => { const u = new URL(next); return u.pathname + u.search; })() : `/v2/transactions${next.startsWith('?') ? next : '?' + next}`;
+        const r = await P(key, path);
         for (const t of r.results || []) {
           let amt = Math.abs(Number(t.amount) || 0);
           if (t.type === 'DEBIT') amt = -amt;
           amt = Math.round(amt * 100) / 100;
-          const rawDesc = (t.merchant && (t.merchant.businessName || t.merchant.name)) || t.description || 'Sem descrição';
+          const rawDesc = (t.merchant && t.merchant.name) || t.description || 'Sem descrição';
           const desc = TC.cleanDesc(rawDesc);
           const meta = t.creditCardMetadata || {};
           let inst = null;
@@ -168,7 +169,7 @@ async function runSync(uid, days) {
           });
           n++;
         }
-        page++;
+        next = r.next || null;
       }
       report.push({ conta: name, transacoes: n });
     }
