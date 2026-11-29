@@ -276,6 +276,8 @@ const CATS={'Alimentação':'#ff7a59','Mercado':'#f2b84b','Transporte':'#4f8cff'
 const CATN=Object.keys(CATS);
 const EXCL=new Set(['Fatura do cartão','Entre contas','Rendimentos']);
 const HIDDEN=new Set(['Rendimentos']); // não aparecem no extrato
+const RESERVA=/^reserva$|dinheiro reservado|dinheiro retirado|guardar troco|cofrinho|caixinha|porquinho/i;
+const hiddenTx=t=>HIDDEN.has(t.cat)||(t.cat==='Entre contas'&&RESERVA.test(String(t.desc).trim()));
 const MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const BRL=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
 const brl=v=>BRL.format(v);
@@ -617,7 +619,7 @@ function vTransacoes(){
   const seg=`<div class="seg" role="tablist"><button role="tab" aria-selected="${S.tv!=='subs'}" data-tv="extrato">Extrato</button><button role="tab" aria-selected="${S.tv==='subs'}" data-tv="subs">Assinaturas e fixos</button></div>`;
   if(S.tv==='subs')return `<section class="hero" style="padding-bottom:4px"><div class="hrow sp"><h2 style="font-size:24px">Transações</h2>${S.tv==='subs'?'':mchip()}</div></section>${seg}${vSubs()}`;
   const q=S.q.toLowerCase(),sk=subKeys();
-  const base=S.txs.filter(t=>!HIDDEN.has(t.cat)&&t.date.slice(0,7)===S.month&&(!S.fa||t.account===S.fa)&&(!q||t.desc.toLowerCase().includes(q))&&(S.flow==='all'||(S.flow==='in'?t.amount>0:t.amount<0)));
+  const base=S.txs.filter(t=>!hiddenTx(t)&&t.date.slice(0,7)===S.month&&(!S.fa||t.account===S.fa)&&(!q||t.desc.toLowerCase().includes(q))&&(S.flow==='all'||(S.flow==='in'?t.amount>0:t.amount<0)));
   const list=base.filter(t=>!S.fc||t.cat===S.fc);
   const inc=list.filter(t=>t.amount>0).reduce((a,t)=>a+t.amount,0),out=list.filter(t=>t.amount<0).reduce((a,t)=>a-t.amount,0);
   const cc={};for(const t of base)cc[t.cat]=(cc[t.cat]||0)+1;
