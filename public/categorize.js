@@ -1,6 +1,6 @@
 /* Tostão — categorização compartilhada entre o app (navegador) e o servidor (api/sync.js). */
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.TC=factory()})(typeof self!=='undefined'?self:this,function(){
-const CATN=['Alimentação','Mercado','Transporte','Moradia','Contas','Saúde','Lazer','Compras','Assinaturas','Educação','Viagem','Transferências','Receitas','Fatura do cartão','Entre contas','Outros'];
+const CATN=['Alimentação','Mercado','Transporte','Moradia','Contas','Saúde','Lazer','Compras','Assinaturas','Educação','Viagem','Transferências','Receitas','Fatura do cartão','Entre contas','Rendimentos','Outros'];
 const KW=[
  [/pagamento (de )?fatura|pgto\.? fatura|pagamento recebido|pag fatura/i,'Fatura do cartão'],
  [/sal[aá]rio|pr[oó].?labore|rendimento|dividendo|reembolso/i,'Receitas'],
@@ -45,6 +45,7 @@ function ownerFrom(name){const t=fold(name).split(/[^a-z]+/).filter(x=>x.length>
 function catOf(desc,amount,hint,rules,owner){
   const k=normKey(desc);
   if(rules&&rules[k])return rules[k];
+  if(/^rendimentos?\b|rendimento (da|do|de) (reserva|cofrinho|caixinha|conta)/i.test(String(desc).trim()))return 'Rendimentos';
   if(INTERNAL.test(String(desc).trim())||isSelf(desc,owner))return 'Entre contas';
   if(hint){for(const [re,c] of PG)if(re.test(hint))return c}
   for(const [re,c] of KW)if(re.test(desc))return c;
