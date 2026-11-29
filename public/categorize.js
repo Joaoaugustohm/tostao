@@ -34,6 +34,7 @@ const BANKC=[[/nubank|\bnu\b/i,'roxo'],[/inter\b/i,'laranja'],[/ita[uú]/i,'lara
 // Nome bonito para exibir (a descrição original continua salva).
 const BRANDS=[[/playstat/i,'PlayStation'],[/\buber\b/i,'Uber'],[/^99\b|99 ?tecnologia|99app|99 ?pop/i,'99'],[/ifood/i,'iFood'],[/spotify/i,'Spotify'],[/netflix/i,'Netflix'],[/\bsteam\b/i,'Steam'],[/amazon/i,'Amazon'],[/aliexpress/i,'AliExpress'],[/mercadoli|mercado ?livre/i,'Mercado Livre'],[/shopee|^shps/i,'Shopee'],[/shein/i,'Shein'],[/tiktok/i,'TikTok Shop'],[/meli\+/i,'Meli+'],[/smart ?fit/i,'Smart Fit'],[/anthropic|claude\.ai/i,'Claude'],[/openai|chatgpt/i,'ChatGPT'],[/apple\.com|icloud/i,'Apple'],[/google/i,'Google'],[/youtube/i,'YouTube'],[/disney/i,'Disney+'],[/hbo|max\.com/i,'Max'],[/prime video/i,'Prime Video'],[/rappi/i,'Rappi'],[/z[eé] delivery/i,'Zé Delivery'],[/starbucks/i,'Starbucks'],[/mc ?donald/i,"McDonald's"],[/burger king/i,'Burger King'],[/drogasil/i,'Drogasil'],[/droga ?raia/i,'Droga Raia'],[/pague menos/i,'Pague Menos'],[/carrefour/i,'Carrefour'],[/p[aã]o de a[cç]/i,'Pão de Açúcar'],[/assa[ií]/i,'Assaí'],[/magalu|magazine luiza/i,'Magalu'],[/kabum/i,'KaBuM!'],[/centauro/i,'Centauro'],[/renner/i,'Renner'],[/riachuelo/i,'Riachuelo'],[/decolar/i,'Decolar'],[/airbnb/i,'Airbnb'],[/booking/i,'Booking'],[/latam/i,'LATAM'],[/chubb/i,'Chubb Seguros'],[/picpay/i,'PicPay']];
 const PROC=/^(ebn|pg|pag|mp|nuv|jim\.com|kiwify|pagseguro|ps|ec|dl|dm|iz|sumup|stone|cielo|getnet|pp|paypal|htm|hotmart|ifd|ifood|mercadopago|mp\.?)\s*\*\s*/i;
+const FATURA=/pagamento (de )?fatura|pgto\.? fatura|pag fatura|pagamento recebido|pagamento efetuado|pagamento para banco xp/i;
 const INVEST=/opera[cç][oõ]es em bolsa|nota n[ºo°]|margem\b|rendimentos de clientes|taxa de intermedia|s\/ saldo devedor|pis e cofins s\/|conta inves|recebida da conta digital|ted bco \d+.*retirad|tesouro direto|\bcdb\b|\bl[cf][ia]\b|resgate|aplica[cç][aã]o em (cdb|fundo|tesouro|renda)|dividendos?\b|juros s\/ capital|\bjcp\b|corretagem|emolumentos|liquida[cç][aã]o b3/i;
 function prettyName(d){
   let s=String(d||'').replace(/\s+/g,' ').trim(),m;
@@ -61,15 +62,20 @@ function isSelf(desc,owner){
   const d=fold(desc);
   if(!/pix|transfer|ted\b|doc\b|recebid|enviad/.test(d))return false;
   const w=d.split(/[^a-z]+/);
-  return w.includes(owner.first)&&w.includes(owner.last);
+  if(!w.includes(owner.first))return false;
+  if(w.includes(owner.last))return true;
+  // nome cortado ("Joao Augusto Mendes Hom…"): basta o primeiro nome + 2 sobrenomes do meio
+  const mid=(owner.all||[]).slice(1,-1);
+  return mid.length>=2&&mid.filter(x=>w.includes(x)).length>=2;
 }
-function ownerFrom(name){const t=fold(name).split(/[^a-z]+/).filter(x=>x.length>1&&!/^(da|de|do|das|dos)$/.test(x));return t.length>=2?{first:t[0],last:t[t.length-1]}:null}
+function ownerFrom(name){const t=fold(name).split(/[^a-z]+/).filter(x=>x.length>1&&!/^(da|de|do|das|dos)$/.test(x));return t.length>=2?{first:t[0],last:t[t.length-1],all:t}:null}
 function catOf(desc,amount,hint,rules,owner){
   const k=normKey(desc);
   if(rules&&rules[k])return rules[k];
   if(/^rendimentos?\b|rendimento (da|do|de) (reserva|cofrinho|caixinha|conta)/i.test(String(desc).trim()))return 'Rendimentos';
   if(INVEST.test(String(desc)))return 'Investimentos';
   if(INTERNAL.test(String(desc).trim())||isSelf(desc,owner))return 'Entre contas';
+  if(FATURA.test(String(desc)))return 'Fatura do cartão';
   if(hint){for(const [re,c] of PG)if(re.test(hint))return c}
   for(const [re,c] of KW)if(re.test(desc))return c;
   return amount>0?'Receitas':'Outros';

@@ -347,7 +347,7 @@ function migrate(){
   for(const t of S.txs){
     if(ren[t.account]){t.account=ren[t.account];ch=true}
     const d=cleanDesc(dn(t.desc));if(d!==t.desc){t.desc=d;ch=true;if(!t.manual)t.cat=catOf(d,t.amount)}
-    if(!t.manual){const c=catOf(t.desc,t.amount);if((c==='Entre contas'||c==='Rendimentos'||c==='Investimentos')&&t.cat!==c){t.cat=c;ch=true}}
+    if(!t.manual){const c=catOf(t.desc,t.amount);if((c==='Entre contas'||c==='Rendimentos'||c==='Investimentos'||c==='Fatura do cartão')&&t.cat!==c){t.cat=c;ch=true}}
   }
   for(const [o,n] of Object.entries(ren))if(S.cards[o]){S.cards[n]=S.cards[n]||S.cards[o];if(!S.cards[n].color&&bankColor(n))S.cards[n].color=bankColor(n);delete S.cards[o];ch=true}
   const sk=o=>JSON.stringify(Object.keys(o).sort().map(k=>[k,o[k]]));if(Object.keys(S.budgets).length&&sk(S.budgets)===sk(DEMO_BUD)){S.budgets={};ch=true}
@@ -381,7 +381,7 @@ async function loadData(){
   if(e1)throw e1;
   const d=(st&&st.data)||{};
   S.srvCards=d.cards||{};S.srvBalances=d.balances||{};
-  S.budgets=d.budgets||{};S.cards=d.cards||{};S.rules=d.rules||{};S.balances=d.balances||{};S.subIgnore=d.subIgnore||{};S.names=d.names||{};S.subForce=d.subForce||{};S.notCard=d.notCard||{};S.removedAcc=d.removedAcc||{};S.lastSync=d.lastSync||null;S.budgetsDemo=false;S.owner=d.owner||null;
+  S.budgets=d.budgets||{};S.cards=d.cards||{};S.rules=d.rules||{};S.balances=d.balances||{};S.subIgnore=d.subIgnore||{};S.names=d.names||{};S.subForce=d.subForce||{};S.notCard=d.notCard||{};S.removedAcc=d.removedAcc||{};S.lastSync=d.lastSync||null;S.budgetsDemo=false;S.owner=(d.ownerName&&TC.ownerFrom(d.ownerName))||d.owner||null;
   savedSettings=JSON.stringify(settingsObj());
   const rows=[];
   for(let from=0;;from+=1000){const {data,error}=await SB.from('transactions').select('id,date,description,amount,account,cat,inst,manual,source').eq('user_id',UID).order('date',{ascending:false}).range(from,from+999);if(error)throw error;rows.push(...data);if(data.length<1000)break}
@@ -622,7 +622,8 @@ function vTransacoes(){
   const q=S.q.toLowerCase(),sk=subKeys();
   const base=S.txs.filter(t=>!hiddenTx(t)&&t.date.slice(0,7)===S.month&&(!S.fa||t.account===S.fa)&&(!q||t.desc.toLowerCase().includes(q)||dn(t.desc).toLowerCase().includes(q))&&(S.flow==='all'||(S.flow==='in'?t.amount>0:t.amount<0)));
   const list=base.filter(t=>!S.fc||t.cat===S.fc);
-  const inc=list.filter(t=>t.amount>0).reduce((a,t)=>a+t.amount,0),out=list.filter(t=>t.amount<0).reduce((a,t)=>a-t.amount,0);
+  // mesma regra do resumo: ignora faturas/entre contas/investimentos; estorno de compra abate das saídas
+  let inc=0,out=0;for(const t of list){if(EXCL.has(t.cat))continue;if(t.amount>0&&(t.cat==='Receitas'||t.cat==='Transferências'))inc+=t.amount;else out-=t.amount}
   const cc={};for(const t of base)cc[t.cat]=(cc[t.cat]||0)+1;
   const accs=[...new Set(S.txs.map(t=>t.account))].sort();
   const outros=S.txs.filter(t=>t.cat==='Outros').length;
