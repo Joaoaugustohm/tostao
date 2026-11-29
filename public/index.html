@@ -272,10 +272,10 @@ svg text{font-family:Manrope,system-ui,sans-serif}
 <script src="/categorize.js"></script>
 <script>
 {
-const CATS={'Alimentação':'#ff7a59','Mercado':'#f2b84b','Transporte':'#4f8cff','Moradia':'#9b87f5','Contas':'#3cc8e0','Saúde':'#f0609e','Lazer':'#ffa94d','Compras':'#d77cf0','Assinaturas':'#2ec4a6','Educação':'#b5d334','Viagem':'#6fb1ff','Transferências':'#8a8f98','Receitas':'#3ddc97','Fatura do cartão':'#5c5f66','Entre contas':'#4b5563','Rendimentos':'#3d8b6e','Outros':'#6b6e75'};
+const CATS={'Alimentação':'#ff7a59','Mercado':'#f2b84b','Transporte':'#4f8cff','Moradia':'#9b87f5','Contas':'#3cc8e0','Saúde':'#f0609e','Lazer':'#ffa94d','Compras':'#d77cf0','Assinaturas':'#2ec4a6','Educação':'#b5d334','Viagem':'#6fb1ff','Transferências':'#8a8f98','Receitas':'#3ddc97','Fatura do cartão':'#5c5f66','Entre contas':'#4b5563','Rendimentos':'#3d8b6e','Investimentos':'#c9a227','Outros':'#6b6e75'};
 const CATN=Object.keys(CATS);
-const EXCL=new Set(['Fatura do cartão','Entre contas','Rendimentos']);
-const HIDDEN=new Set(['Rendimentos']); // não aparecem no extrato
+const EXCL=new Set(['Fatura do cartão','Entre contas','Rendimentos','Investimentos']);
+const HIDDEN=new Set(['Rendimentos','Investimentos']); // não aparecem no extrato
 const RESERVA=/^reserva$|dinheiro reservado|dinheiro retirado|guardar troco|cofrinho|caixinha|porquinho/i;
 const hiddenTx=t=>HIDDEN.has(t.cat)||(t.cat==='Entre contas'&&RESERVA.test(String(t.desc).trim()));
 const MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
@@ -347,7 +347,7 @@ function migrate(){
   for(const t of S.txs){
     if(ren[t.account]){t.account=ren[t.account];ch=true}
     const d=cleanDesc(dn(t.desc));if(d!==t.desc){t.desc=d;ch=true;if(!t.manual)t.cat=catOf(d,t.amount)}
-    if(!t.manual){const c=catOf(t.desc,t.amount);if((c==='Entre contas'||c==='Rendimentos')&&t.cat!==c){t.cat=c;ch=true}}
+    if(!t.manual){const c=catOf(t.desc,t.amount);if((c==='Entre contas'||c==='Rendimentos'||c==='Investimentos')&&t.cat!==c){t.cat=c;ch=true}}
   }
   for(const [o,n] of Object.entries(ren))if(S.cards[o]){S.cards[n]=S.cards[n]||S.cards[o];if(!S.cards[n].color&&bankColor(n))S.cards[n].color=bankColor(n);delete S.cards[o];ch=true}
   const sk=o=>JSON.stringify(Object.keys(o).sort().map(k=>[k,o[k]]));if(Object.keys(S.budgets).length&&sk(S.budgets)===sk(DEMO_BUD)){S.budgets={};ch=true}
@@ -588,13 +588,13 @@ function vCartoes(){
 }
 
 /* ---------- icons, subscriptions ---------- */
-const ICON={'Alimentação':'M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 1-3 3-3 6v3h3v9','Mercado':'M3 4h2l2.5 11h10l2-8H6.5M9 20h.01M17 20h.01','Transporte':'M5 16v-5l2-5h10l2 5v5M3 16h18M7 19v-3M17 19v-3M5 11h14','Moradia':'M4 11l8-7 8 7v9H4zM10 20v-5h4v5','Contas':'M13 3L5 14h6l-1 7 8-11h-6z','Saúde':'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z','Lazer':'M4 7h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4zM14 7v12','Compras':'M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0','Assinaturas':'M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4','Educação':'M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5','Viagem':'M10 14l-6-2 1-2 7 1 4-5a1.5 1.5 0 0 1 2 2l-5 4 1 7-2 1-2-6','Transferências':'M5 8h13l-3-3M19 16H6l3 3','Receitas':'M12 4v10M8 10l4 4 4-4M4 16v3h16v-3','Fatura do cartão':'M3 6h18v12H3zM3 10h18M7 15h3','Rendimentos':'M4 17l5-5 4 4 7-7M15 9h5v5','Entre contas':'M7 4l-3 3 3 3M4 7h11a4 4 0 0 1 0 8h-1M17 20l3-3-3-3M20 17H9a4 4 0 0 1 0-8h1','Outros':'M6 12h.01M12 12h.01M18 12h.01'};
+const ICON={'Alimentação':'M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 1-3 3-3 6v3h3v9','Mercado':'M3 4h2l2.5 11h10l2-8H6.5M9 20h.01M17 20h.01','Transporte':'M5 16v-5l2-5h10l2 5v5M3 16h18M7 19v-3M17 19v-3M5 11h14','Moradia':'M4 11l8-7 8 7v9H4zM10 20v-5h4v5','Contas':'M13 3L5 14h6l-1 7 8-11h-6z','Saúde':'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z','Lazer':'M4 7h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4zM14 7v12','Compras':'M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0','Assinaturas':'M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4','Educação':'M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5','Viagem':'M10 14l-6-2 1-2 7 1 4-5a1.5 1.5 0 0 1 2 2l-5 4 1 7-2 1-2-6','Transferências':'M5 8h13l-3-3M19 16H6l3 3','Receitas':'M12 4v10M8 10l4 4 4-4M4 16v3h16v-3','Fatura do cartão':'M3 6h18v12H3zM3 10h18M7 15h3','Rendimentos':'M4 17l5-5 4 4 7-7M15 9h5v5','Investimentos':'M4 20V10M10 20V4M16 20v-7M22 20H2','Entre contas':'M7 4l-3 3 3 3M4 7h11a4 4 0 0 1 0 8h-1M17 20l3-3-3-3M20 17H9a4 4 0 0 1 0-8h1','Outros':'M6 12h.01M12 12h.01M18 12h.01'};
 const icon=(c,sz=20)=>`<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICON[c]||ICON['Outros']}"/></svg>`;
 const FIXED=new Set(['Moradia','Contas']);
 function subscriptions(){
   const g={};
   const NOSUB=new Set(['Transferências','Transporte','Alimentação','Mercado','Viagem']);
-  for(const t of S.txs){if(t.amount>=0||EXCL.has(t.cat)||t.inst)continue;const k=normKey(t.desc);if(!k||(NOSUB.has(t.cat)&&!S.subForce[k]))continue;(g[k]||(g[k]=[])).push(t)}
+  for(const t of S.txs){if(t.amount>=0||EXCL.has(t.cat)||t.inst||/^iof\b/i.test(t.desc))continue;const k=normKey(t.desc);if(!k||(NOSUB.has(t.cat)&&!S.subForce[k]))continue;(g[k]||(g[k]=[])).push(t)}
   const out=[];
   for(const [k,arr] of Object.entries(g)){
     if(S.subIgnore[k])continue;
