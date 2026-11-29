@@ -25,7 +25,9 @@ async function j(url, opts = {}) {
 function sb() {
   const url = env('SUPABASE_URL').replace(/\/$/, '');
   const key = env('SUPABASE_SERVICE_ROLE_KEY');
-  const h = { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };
+  // Chave nova (sb_secret_...) vai só no header apikey; a antiga (JWT eyJ...) também no Authorization.
+  const h = { apikey: key, 'Content-Type': 'application/json' };
+  if (key.startsWith('eyJ')) h.Authorization = `Bearer ${key}`;
   return {
     async userFromToken(token) {
       return j(`${url}/auth/v1/user`, { headers: { apikey: env('SUPABASE_ANON_KEY'), Authorization: `Bearer ${token}` } });
