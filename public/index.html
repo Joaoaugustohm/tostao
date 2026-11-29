@@ -169,7 +169,8 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(9,9
 .chiprow{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1*max(4vw,14px));padding:2px max(4vw,14px) 10px}
 .chiprow::-webkit-scrollbar{display:none}
 @media (max-width:699px){.chiprow{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent)}}
-@media (min-width:700px){.chiprow{flex-wrap:wrap;overflow:visible;margin:0;padding:2px 0 10px}}
+@media (min-width:700px){.chiprow{flex-wrap:wrap;overflow:visible;margin:0;padding:2px 0 10px}.chiprow:not(.open) .cchip.x{display:none}}
+.cchip.more{color:var(--mute)}@media (max-width:699px){.cchip.more{display:none}}
 .cchip{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 13px;border-radius:99px;border:1px solid var(--line);background:var(--s1);font-size:14px;font-weight:600;white-space:nowrap}
 .cchip svg{color:var(--c,var(--mute))}
 .cchip span{color:var(--mute);font-size:13px}
@@ -625,7 +626,7 @@ function vTransacoes(){
   const base=S.txs.filter(t=>!hiddenTx(t)&&t.date.slice(0,7)===S.month&&(!S.fa||t.account===S.fa)&&(!q||t.desc.toLowerCase().includes(q)||dn(t.desc).toLowerCase().includes(q))&&(S.flow==='all'||(S.flow==='in'?t.amount>0:t.amount<0)));
   const list=base.filter(t=>!S.fc||t.cat===S.fc);
   // mesma regra do resumo: ignora faturas/entre contas/investimentos; estorno de compra abate das saídas
-  let inc=0,out=0;for(const t of list){if(EXCL.has(t.cat))continue;if(t.amount>0&&(t.cat==='Receitas'||t.cat==='Transferências'))inc+=t.amount;else out-=t.amount}
+  let inc=0,out=0;for(const t of list){if(EXCL.has(t.cat))continue;if(t.amount>0&&(t.cat==='Receitas'||t.cat==='Transferências'))inc+=t.amount;else out-=t.amount}out=Math.max(0,out);
   const cc={};for(const t of base)cc[t.cat]=(cc[t.cat]||0)+1;
   const accs=[...new Set(S.txs.map(t=>t.account))].sort();
   const outros=S.txs.filter(t=>t.cat==='Outros'&&!hiddenTx(t)).length;
@@ -636,8 +637,8 @@ function vTransacoes(){
     <div class="seg sm"><button aria-pressed="${S.flow==='all'}" data-flow="all">Tudo</button><button aria-pressed="${S.flow==='out'}" data-flow="out">Saídas</button><button aria-pressed="${S.flow==='in'}" data-flow="in">Entradas</button></div>
     <select id="fa" aria-label="Conta"><option value="">Todas as contas</option>${accs.map(a=>`<option ${a===S.fa?'selected':''} value="${esc(a)}">${esc(a)}</option>`).join('')}</select>
   </div>
-  <div class="chiprow"><button class="cchip" aria-pressed="${!S.fc}" data-fc="">Todas <span>${base.length}</span></button>${Object.entries(cc).sort((a,b)=>b[1]-a[1]).map(([c,n])=>`<button class="cchip" style="--c:${CATS[c]}" aria-pressed="${S.fc===c}" data-fc="${esc(c)}">${icon(c,15)}${esc(c)} <span>${n}</span></button>`).join('')}</div>
-  <div class="acts" style="margin:4px 0 2px"><button class="btn" data-act="addtx">+ Lançar gasto</button><button class="btn ghost quiet" data-act="sync" title="Última sincronização: ${ago(S.lastSync)}"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/></svg>Bancos · ${ago(S.lastSync)}</button><button class="btn ghost quiet" data-act="import"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Importar extrato</button>${SAMPLE?`<button class="btn ghost" data-act="ainames">✨ Arrumar nomes com IA</button>`:''}${SAMPLE&&outros?`<button class="btn ghost" data-act="aicat">Organizar “Outros” com IA <span style="color:var(--mute);font-weight:500">· ${outros} no total</span></button>`:''}</div>`;
+  <div class="chiprow${S.fcOpen?' open':''}"><button class="cchip" aria-pressed="${!S.fc}" data-fc="">Todas <span>${base.length}</span></button>${Object.entries(cc).sort((a,b)=>b[1]-a[1]).map(([c,n],i)=>`<button class="cchip${i>=5&&S.fc!==c?' x':''}" style="--c:${CATS[c]}" aria-pressed="${S.fc===c}" data-fc="${esc(c)}">${icon(c,15)}${esc(c)} <span>${n}</span></button>`).join('')}${Object.keys(cc).length>5?`<button class="cchip more" data-fcmore>${S.fcOpen?'Menos':'+'+(Object.keys(cc).length-5-(S.fc&&Object.entries(cc).sort((a,b)=>b[1]-a[1]).findIndex(([c])=>c===S.fc)>=5?1:0))}</button>`:''}</div>
+  <div class="acts" style="margin:4px 0 2px"><button class="btn" data-act="addtx">+ Lançar gasto</button><button class="btn ghost quiet" data-act="sync" title="Última sincronização: ${ago(S.lastSync)}"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/></svg>Bancos · ${ago(S.lastSync)}</button><button class="btn ghost quiet" data-act="import"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Importar extrato</button>${SAMPLE?`<button class="btn ghost quiet" data-act="aiorg" title="Arruma nomes estranhos e organiza o que está em Outros (${outros} no total)"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></svg>Organizar com IA</button>`:''}</div>`;
   if(!list.length)return h+'<section class="panel"><p class="empty">Nada por aqui com esses filtros.</p></section>';
   const days={};for(const t of list)(days[t.date]||(days[t.date]=[])).push(t);
   h+='<section class="panel txp">';
@@ -984,7 +985,7 @@ async function aiCategorize(){
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
-  const el=e.target.closest('[data-plain],[data-rmacc],[data-rmaccok],[data-catsel],[data-catall],[data-catext],[data-inv],[data-invall],[data-yr],[data-pickm],[data-cp],[data-tv],[data-flow],[data-fc],[data-unsub],[data-bud],[data-bstep],[data-bset],[data-savebud],[data-rmbud],[data-pick],[data-ccolor],[data-setm],[data-act],[data-tab],[data-tx],[data-close],[data-ask],[data-savetx],[data-deltx],[data-mkcard],[data-uncard]');if(!el)return;
+  const el=e.target.closest('[data-plain],[data-rmacc],[data-rmaccok],[data-catsel],[data-catall],[data-catext],[data-inv],[data-invall],[data-yr],[data-pickm],[data-cp],[data-tv],[data-flow],[data-fc],[data-fcmore],[data-unsub],[data-bud],[data-bstep],[data-bset],[data-savebud],[data-rmbud],[data-pick],[data-ccolor],[data-setm],[data-act],[data-tab],[data-tx],[data-close],[data-ask],[data-savetx],[data-deltx],[data-mkcard],[data-uncard]');if(!el)return;
   if(el.dataset.close!==undefined&&e.target!==el&&el.classList.contains('ov'))return;
   const a=el.dataset.act;
   if(el.dataset.plain){const n=el.dataset.plain;S.notCard[n]=1;persist();render();toast('“'+n+'” ficou como conta comum.');return}
@@ -1001,6 +1002,7 @@ document.addEventListener('click',e=>{
   if(el.dataset.cp){const n=el.dataset.cp;S.cpOpen[n]=!S.cpOpen[n];render();return}
   if(el.dataset.tv){S.tv=el.dataset.tv;render();return}
   if(el.dataset.flow){S.flow=el.dataset.flow;render();return}
+  if(el.dataset.fcmore!==undefined){S.fcOpen=!S.fcOpen;render();return}
   if(el.dataset.fc!==undefined){S.fc=S.fc===el.dataset.fc?'':el.dataset.fc;render();return}
   if(el.dataset.unsub){S.subIgnore[el.dataset.unsub]=1;delete S.subForce[el.dataset.unsub];persist();render();toast('Removido das recorrentes.');return}
   if(el.dataset.bud){budSheet(el.dataset.bud);return}
@@ -1029,6 +1031,7 @@ document.addEventListener('click',e=>{
   if(a==='addtx')return addSheet();
   if(a==='aicat')return aiCategorize();
   if(a==='ainames')return aiNames(el);
+  if(a==='aiorg')return (async()=>{el.disabled=true;el.lastChild.textContent='Organizando…';await aiNames(null);if(S.txs.some(t=>t.cat==='Outros'))await aiCategorize();render()})();
   if(a==='clearchat'){S.chat=[];render();return}
   if(a==='saveadd'){const desc=document.getElementById('ndesc').value.trim()||'Lançamento',v=Math.abs(num(document.getElementById('nval').value));
     if(!v){toast('Informe o valor.');return}
