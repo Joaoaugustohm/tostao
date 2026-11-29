@@ -293,7 +293,8 @@ const CUR=TODAY.slice(0,7);
 const shiftYM=(ym,k)=>{const [y,m]=ym.split('-').map(Number);const d=new Date(y,m-1+k,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
 const ymLabel=(ym,short)=>{const [y,m]=ym.split('-').map(Number);const n=MES[m-1];return short?n.slice(0,3):n+' '+y};
 const hash=s=>{let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h.toString(36)};
-const merchant=d=>{const k=String(d).replace(/\s*-?\s*parcela.*$/i,'').replace(/\s*\d+\s*\/\s*\d+\s*$/,'').trim();return k.length>32?k.slice(0,32)+'…':k};
+const dn=d=>(S.names&&S.names[d])||TC.prettyName(d);
+const merchant=d=>{const k=dn(d);return k.length>32?k.slice(0,32)+'…':k};
 
 const S={txs:[],budgets:{},cards:{},rules:{},balances:{},demo:false,month:CUR,tab:'inicio',q:'',fc:'',fa:'',chat:[],busy:false,loading:true,status:'',tv:'extrato',flow:'all',cpOpen:{},removedAcc:{},catSel:'',catAll:false,invSel:{},invAll:{},notCard:{},subIgnore:{},subForce:{}};
 
@@ -345,7 +346,7 @@ function migrate(){
   const ren={};for(const t of S.txs){const n=niceAcc(t.account);if(n!==t.account&&/^(Nubank_\d{4}-\d{2}-\d{2}|NU_\d+.*)$/i.test(t.account))ren[t.account]=n}
   for(const t of S.txs){
     if(ren[t.account]){t.account=ren[t.account];ch=true}
-    const d=cleanDesc(t.desc);if(d!==t.desc){t.desc=d;ch=true;if(!t.manual)t.cat=catOf(d,t.amount)}
+    const d=cleanDesc(dn(t.desc));if(d!==t.desc){t.desc=d;ch=true;if(!t.manual)t.cat=catOf(d,t.amount)}
     if(!t.manual){const c=catOf(t.desc,t.amount);if((c==='Entre contas'||c==='Rendimentos')&&t.cat!==c){t.cat=c;ch=true}}
   }
   for(const [o,n] of Object.entries(ren))if(S.cards[o]){S.cards[n]=S.cards[n]||S.cards[o];if(!S.cards[n].color&&bankColor(n))S.cards[n].color=bankColor(n);delete S.cards[o];ch=true}
@@ -357,7 +358,7 @@ function loadDemo(){S.demo=true;S.txs=demoData();S.cards={'Cartão Nubank':{clos
 
 /* ---------- storage: private per-person docs in the artifact db, else this browser ---------- */
 let SB=null,UID=null,MODE='mem',savedTx=new Map(),savedSettings='',saving=Promise.resolve();
-const settingsObj=()=>({budgets:S.budgets,cards:S.demo?(S.srvCards||{}):S.cards,rules:S.rules,balances:S.demo?(S.srvBalances||{}):S.balances,subIgnore:S.subIgnore,subForce:S.subForce,notCard:S.notCard,removedAcc:S.removedAcc,owner:S.owner||null,lastSync:S.lastSync||null,v:2});
+const settingsObj=()=>({budgets:S.budgets,cards:S.demo?(S.srvCards||{}):S.cards,rules:S.rules,balances:S.demo?(S.srvBalances||{}):S.balances,subIgnore:S.subIgnore,subForce:S.subForce,notCard:S.notCard,removedAcc:S.removedAcc,owner:S.owner||null,names:S.names||{},lastSync:S.lastSync||null,v:2});
 const txRow=t=>({user_id:UID,id:t.id,date:t.date,description:t.desc,amount:t.amount,account:t.account,cat:t.cat,inst:t.inst||null,manual:!!t.manual,source:t.source||'app'});
 function persist(){saving=saving.then(doPersist).catch(e=>{console.error(e);toast('Não consegui salvar agora. Verifique a internet.')})}
 async function doPersist(){
@@ -380,7 +381,7 @@ async function loadData(){
   if(e1)throw e1;
   const d=(st&&st.data)||{};
   S.srvCards=d.cards||{};S.srvBalances=d.balances||{};
-  S.budgets=d.budgets||{};S.cards=d.cards||{};S.rules=d.rules||{};S.balances=d.balances||{};S.subIgnore=d.subIgnore||{};S.subForce=d.subForce||{};S.notCard=d.notCard||{};S.removedAcc=d.removedAcc||{};S.lastSync=d.lastSync||null;S.budgetsDemo=false;S.owner=d.owner||null;
+  S.budgets=d.budgets||{};S.cards=d.cards||{};S.rules=d.rules||{};S.balances=d.balances||{};S.subIgnore=d.subIgnore||{};S.names=d.names||{};S.subForce=d.subForce||{};S.notCard=d.notCard||{};S.removedAcc=d.removedAcc||{};S.lastSync=d.lastSync||null;S.budgetsDemo=false;S.owner=d.owner||null;
   savedSettings=JSON.stringify(settingsObj());
   const rows=[];
   for(let from=0;;from+=1000){const {data,error}=await SB.from('transactions').select('id,date,description,amount,account,cat,inst,manual,source').eq('user_id',UID).order('date',{ascending:false}).range(from,from+999);if(error)throw error;rows.push(...data);if(data.length<1000)break}
@@ -497,7 +498,7 @@ function catDetail(ym){
   if(!rows.length)return'';
   const all=S.catAll,shown=all?rows:rows.slice(0,6),tot=rows.reduce((a,t)=>a-t.amount,0);
   return `<div class="invd" style="--cl:${CATS[c]||'#6b6e75'}"><div class="invh"><div><b>${esc(c)} em ${ymLabel(ym).split(' ')[0]}</b><div class="note">${rows.length} ${rows.length===1?'lançamento':'lançamentos'}</div></div><b class="num invt">${brl(tot)}</b></div>
-  ${shown.map(t=>`<button class="subr txl" data-tx="${esc(t.id)}"><span class="ico" style="--c:${CATS[t.cat]||'#6b6e75'}">${icon(t.cat)}</span><span><div class="d">${esc(t.desc)}</div><div class="m">${new Date(t.date+'T12:00').toLocaleDateString('pt-BR',{day:'numeric',month:'short'}).replace('.','')} · ${esc(t.account)}${t.inst?` · ${t.inst.n} de ${t.inst.of}`:''}</div></span><span class="num ${t.amount>0?'pos':''}"><b>${t.amount>0?'+ ':''}${brl(Math.abs(t.amount))}</b></span></button>`).join('')}
+  ${shown.map(t=>`<button class="subr txl" data-tx="${esc(t.id)}"><span class="ico" style="--c:${CATS[t.cat]||'#6b6e75'}">${icon(t.cat)}</span><span><div class="d">${esc(dn(t.desc))}</div><div class="m">${new Date(t.date+'T12:00').toLocaleDateString('pt-BR',{day:'numeric',month:'short'}).replace('.','')} · ${esc(t.account)}${t.inst?` · ${t.inst.n} de ${t.inst.of}`:''}</div></span><span class="num ${t.amount>0?'pos':''}"><b>${t.amount>0?'+ ':''}${brl(Math.abs(t.amount))}</b></span></button>`).join('')}
   <div class="acts" style="margin-top:6px">${rows.length>6?`<button class="lnk" data-catall="1">${all?'Mostrar menos':`Ver todos os ${rows.length}`}</button>`:''}<button class="lnk" data-catext="${esc(c)}">Abrir no extrato</button></div></div>`;
 }
 
@@ -619,7 +620,7 @@ function vTransacoes(){
   const seg=`<div class="seg" role="tablist"><button role="tab" aria-selected="${S.tv!=='subs'}" data-tv="extrato">Extrato</button><button role="tab" aria-selected="${S.tv==='subs'}" data-tv="subs">Assinaturas e fixos</button></div>`;
   if(S.tv==='subs')return `<section class="hero" style="padding-bottom:4px"><div class="hrow sp"><h2 style="font-size:24px">Transações</h2>${S.tv==='subs'?'':mchip()}</div></section>${seg}${vSubs()}`;
   const q=S.q.toLowerCase(),sk=subKeys();
-  const base=S.txs.filter(t=>!hiddenTx(t)&&t.date.slice(0,7)===S.month&&(!S.fa||t.account===S.fa)&&(!q||t.desc.toLowerCase().includes(q))&&(S.flow==='all'||(S.flow==='in'?t.amount>0:t.amount<0)));
+  const base=S.txs.filter(t=>!hiddenTx(t)&&t.date.slice(0,7)===S.month&&(!S.fa||t.account===S.fa)&&(!q||t.desc.toLowerCase().includes(q)||dn(t.desc).toLowerCase().includes(q))&&(S.flow==='all'||(S.flow==='in'?t.amount>0:t.amount<0)));
   const list=base.filter(t=>!S.fc||t.cat===S.fc);
   const inc=list.filter(t=>t.amount>0).reduce((a,t)=>a+t.amount,0),out=list.filter(t=>t.amount<0).reduce((a,t)=>a-t.amount,0);
   const cc={};for(const t of base)cc[t.cat]=(cc[t.cat]||0)+1;
@@ -633,7 +634,7 @@ function vTransacoes(){
     <select id="fa" aria-label="Conta"><option value="">Todas as contas</option>${accs.map(a=>`<option ${a===S.fa?'selected':''} value="${esc(a)}">${esc(a)}</option>`).join('')}</select>
   </div>
   <div class="chiprow"><button class="cchip" aria-pressed="${!S.fc}" data-fc="">Todas <span>${base.length}</span></button>${Object.entries(cc).sort((a,b)=>b[1]-a[1]).map(([c,n])=>`<button class="cchip" style="--c:${CATS[c]}" aria-pressed="${S.fc===c}" data-fc="${esc(c)}">${icon(c,15)}${esc(c)} <span>${n}</span></button>`).join('')}</div>
-  <div class="acts" style="margin:4px 0 2px"><button class="btn" data-act="addtx">+ Lançar gasto</button><button class="btn ghost quiet" data-act="sync" title="Última sincronização: ${ago(S.lastSync)}"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/></svg>Bancos · ${ago(S.lastSync)}</button><button class="btn ghost quiet" data-act="import"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Importar extrato</button>${SAMPLE&&outros?`<button class="btn ghost" data-act="aicat">Organizar ${outros} em “Outros” com IA</button>`:''}</div>`;
+  <div class="acts" style="margin:4px 0 2px"><button class="btn" data-act="addtx">+ Lançar gasto</button><button class="btn ghost quiet" data-act="sync" title="Última sincronização: ${ago(S.lastSync)}"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/></svg>Bancos · ${ago(S.lastSync)}</button><button class="btn ghost quiet" data-act="import"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Importar extrato</button>${SAMPLE?`<button class="btn ghost" data-act="ainames">✨ Arrumar nomes com IA</button>`:''}${SAMPLE&&outros?`<button class="btn ghost" data-act="aicat">Organizar ${outros} em “Outros” com IA</button>`:''}</div>`;
   if(!list.length)return h+'<section class="panel"><p class="empty">Nada por aqui com esses filtros.</p></section>';
   const days={};for(const t of list)(days[t.date]||(days[t.date]=[])).push(t);
   h+='<section class="panel txp">';
@@ -642,7 +643,7 @@ function vTransacoes(){
     h+=`<div class="day"><span>${relDay(d)}</span><span class="num">${brl(tot)}</span></div>`;
     for(const t of arr){
       const sub=sk.has(normKey(t.desc));
-      h+=`<button class="tx" data-tx="${esc(t.id)}"><span class="ico" style="--c:${CATS[t.cat]||'#6b6e75'}">${icon(t.cat)}</span><span><div class="d">${esc(t.desc)}</div><div class="m">${esc(t.cat)} · ${esc(t.account)}</div>${t.inst||sub?`<div class="tags">${t.inst?`<span class="tag">${t.inst.n}/${t.inst.of}</span>`:''}${sub?'<span class="tag sub">Assinatura</span>':''}</div>`:''}</span><span class="num amt ${t.amount>0?'pos':''}">${t.amount>0?'+ ':''}${brl(Math.abs(t.amount))}</span></button>`;
+      h+=`<button class="tx" data-tx="${esc(t.id)}"><span class="ico" style="--c:${CATS[t.cat]||'#6b6e75'}">${icon(t.cat)}</span><span><div class="d">${esc(dn(t.desc))}</div><div class="m">${esc(t.cat)} · ${esc(t.account)}</div>${t.inst||sub?`<div class="tags">${t.inst?`<span class="tag">${t.inst.n}/${t.inst.of}</span>`:''}${sub?'<span class="tag sub">Assinatura</span>':''}</div>`:''}</span><span class="num amt ${t.amount>0?'pos':''}">${t.amount>0?'+ ':''}${brl(Math.abs(t.amount))}</span></button>`;
     }
   }
   return h+'</section>';
@@ -721,7 +722,7 @@ function budSheet(c){
 }
 function txSheet(t){
   const k=normKey(t.desc),sub=subKeys().has(k);
-  sheet(`<div class="shead"><span class="ico lg" style="--c:${CATS[t.cat]||'#6b6e75'}">${icon(t.cat,26)}</span><div><h3 style="margin:0">${esc(t.desc)}</h3><p class="note" style="margin:0">${new Date(t.date+'T12:00').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})}</p></div></div>
+  sheet(`<div class="shead"><span class="ico lg" style="--c:${CATS[t.cat]||'#6b6e75'}">${icon(t.cat,26)}</span><div><h3 style="margin:0">${esc(dn(t.desc))}</h3><p class="note" style="margin:0">${new Date(t.date+'T12:00').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})}</p></div></div>
   <div class="big ${t.amount>0?'pos':''}" style="font-size:36px;margin:14px 0 4px">${t.amount>0?'+ ':''}${brl(Math.abs(t.amount))}</div>
   <p class="note" style="margin:0 0 14px">${esc(t.account)}${t.inst?` · parcela ${t.inst.n} de ${t.inst.of}`:''}</p>
   <div class="note" style="margin-bottom:6px">Categoria</div>
@@ -931,7 +932,7 @@ function toolsFor(){
    {name:'resumo_mes',description:'Resumo de um mês: receitas, gastos, gastos por categoria, orçamentos e maiores estabelecimentos. Transferências entre conta e pagamento de fatura não contam como gasto.',inputSchema:{type:'object',properties:{mes:{type:'string',description:'AAAA-MM'}},required:['mes']},
     execute:({mes})=>{const s=stats(mes);return{mes,receitas:s.inc,gastos:s.exp,saldo:r2(s.inc-s.exp),porCategoria:Object.entries(s.cat).sort((a,b)=>b[1]-a[1]).map(([c,v])=>({categoria:c,total:r2(v),orcamento:S.budgets[c]||null})),maioresEstabelecimentos:Object.entries(s.mer).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([k,v])=>({nome:k,total:r2(v)}))}}},
    {name:'buscar_transacoes',description:'Busca transações por texto, categoria, conta e período. Valores negativos são saídas. Devolve soma e até 60 itens.',inputSchema:{type:'object',properties:{texto:{type:'string'},categoria:{type:'string',enum:CATN},conta:{type:'string'},de:{type:'string',description:'AAAA-MM-DD'},ate:{type:'string',description:'AAAA-MM-DD'},limite:{type:'number'}}},
-    execute:({texto,categoria,conta,de,ate,limite})=>{const q=(texto||'').toLowerCase();const l=S.txs.filter(t=>(!q||t.desc.toLowerCase().includes(q))&&(!categoria||t.cat===categoria)&&(!conta||t.account.toLowerCase().includes(conta.toLowerCase()))&&(!de||t.date>=de)&&(!ate||t.date<=ate));return{quantidade:l.length,soma:r2(l.reduce((a,t)=>a+t.amount,0)),itens:l.slice(0,Math.min(60,limite||30)).map(fmt)}}},
+    execute:({texto,categoria,conta,de,ate,limite})=>{const q=(texto||'').toLowerCase();const l=S.txs.filter(t=>(!q||t.desc.toLowerCase().includes(q)||dn(t.desc).toLowerCase().includes(q))&&(!categoria||t.cat===categoria)&&(!conta||t.account.toLowerCase().includes(conta.toLowerCase()))&&(!de||t.date>=de)&&(!ate||t.date<=ate));return{quantidade:l.length,soma:r2(l.reduce((a,t)=>a+t.amount,0)),itens:l.slice(0,Math.min(60,limite||30)).map(fmt)}}},
    {name:'faturas_cartao',description:'Faturas dos cartões: fatura aberta, histórico, parcelas futuras e limite.',inputSchema:{type:'object',properties:{}},
     execute:()=>Object.keys(S.cards).map(n=>{const I=invoices(n),c=S.cards[n];return{cartao:n,fechaDia:c.close,venceDia:c.due,limite:c.limit||null,faturaAberta:{mes:I.open,total:r2(I.inv[I.open]||0)},historico:Object.entries(I.inv).sort().slice(-6).map(([k,v])=>({mes:k,total:r2(v)})),parcelasFuturasPorMes:Object.entries(I.fut).sort().map(([k,v])=>({mes:k,total:r2(v)})),compras_parceladas:I.parc.slice(0,15)}})}
   ];
@@ -950,6 +951,22 @@ Contas: ${[...new Set(S.txs.map(t=>t.account))].join(', ')||'nenhuma'}. Cartões
     msg.content=res.text||msg.content||'Sem resposta.';
   }catch(e){msg.content=e&&e.code==='rate_limited'?'Muitas perguntas seguidas. Tente de novo em instantes.':e&&e.code==='not_granted'?'O chat precisa da sua permissão para usar o Claude.':'Não consegui responder agora.'+(e&&e.text?'\n\n'+e.text:'')}
   S.busy=false;render();
+}
+async function aiNames(btn){
+  S.names=S.names||{};
+  const seen=new Set(),todo=[];
+  for(const t of S.txs){if(hiddenTx(t)||S.names[t.desc]!==undefined||seen.has(t.desc))continue;seen.add(t.desc);const p=TC.prettyName(t.desc);if(/^(Pix|TED|Transferência) (para|de) /.test(p))continue;todo.push([t.desc,p])}
+  if(!todo.length){toast('Todos os nomes já estão arrumados.');return}
+  btn&&(btn.disabled=true,btn.textContent='Arrumando nomes…');
+  let done=0;
+  try{
+    for(let i=0;i<todo.length&&i<400;i+=80){
+      const part=todo.slice(i,i+80);
+      const v=await SAMPLE.json(`Você recebe descrições de transações de bancos e cartões brasileiros, com uma limpeza automática ao lado ("bruto => limpo"). Para cada uma, devolva o nome mais provável do estabelecimento, curto e legível, do jeito que uma pessoa escreveria (ex.: "Ebn*Playstati" => "PlayStation", "Pg *Dom Cashbarber" => "Dom Cash Barber", "Postoeldorado" => "Posto Eldorado", "Nuv*Myl" => "Myl"). Não invente marcas: se não souber, só corrija espaços e maiúsculas. Responda apenas JSON no formato {"bruto": "Nome"} usando o texto bruto exatamente como veio.\n\n${part.map(([r,p])=>r+' => '+p).join('\n')}`);
+      for(const [r] of part){const n=v&&typeof v[r]==='string'?v[r].trim().slice(0,40):'';if(n){S.names[r]=n;done++}else S.names[r]=TC.prettyName(r)}
+    }
+    persist();render();toast(`${done} nomes arrumados.`);
+  }catch(e){toast(e&&e.code==='rate_limited'?'Limite da IA atingido, tente daqui a pouco.':'Não consegui arrumar agora.');render()}
 }
 async function aiCategorize(){
   const descs=[...new Set(S.txs.filter(t=>t.cat==='Outros').map(t=>merchant(t.desc)))].slice(0,80);
@@ -1008,6 +1025,7 @@ document.addEventListener('click',e=>{
   if(a==='doimport')return doImport();
   if(a==='addtx')return addSheet();
   if(a==='aicat')return aiCategorize();
+  if(a==='ainames')return aiNames(el);
   if(a==='clearchat'){S.chat=[];render();return}
   if(a==='saveadd'){const desc=document.getElementById('ndesc').value.trim()||'Lançamento',v=Math.abs(num(document.getElementById('nval').value));
     if(!v){toast('Informe o valor.');return}

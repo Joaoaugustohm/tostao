@@ -30,6 +30,27 @@ function cleanDesc(d){
   return d.length>80?d.slice(0,80)+'…':d;
 }
 const BANKC=[[/nubank|\bnu\b/i,'roxo'],[/inter\b/i,'laranja'],[/ita[uú]/i,'laranja'],[/santander|bradesco/i,'vermelho'],[/c6/i,'preto'],[/\bbb\b|banco do brasil|ourocard/i,'dourado'],[/caixa/i,'azul'],[/picpay|sicredi|sicoob/i,'verde'],[/mercado ?pago/i,'ciano'],[/xp\b|btg|rico/i,'preto'],[/neon/i,'ciano'],[/will/i,'dourado']];
+
+// Nome bonito para exibir (a descrição original continua salva).
+const BRANDS=[[/playstat/i,'PlayStation'],[/\buber\b/i,'Uber'],[/^99\b|99 ?tecnologia|99app|99 ?pop/i,'99'],[/ifood/i,'iFood'],[/spotify/i,'Spotify'],[/netflix/i,'Netflix'],[/\bsteam\b/i,'Steam'],[/amazon/i,'Amazon'],[/aliexpress/i,'AliExpress'],[/mercadoli|mercado ?livre/i,'Mercado Livre'],[/shopee|^shps/i,'Shopee'],[/shein/i,'Shein'],[/tiktok/i,'TikTok Shop'],[/meli\+/i,'Meli+'],[/smart ?fit/i,'Smart Fit'],[/anthropic|claude\.ai/i,'Claude'],[/openai|chatgpt/i,'ChatGPT'],[/apple\.com|icloud/i,'Apple'],[/google/i,'Google'],[/youtube/i,'YouTube'],[/disney/i,'Disney+'],[/hbo|max\.com/i,'Max'],[/prime video/i,'Prime Video'],[/rappi/i,'Rappi'],[/z[eé] delivery/i,'Zé Delivery'],[/starbucks/i,'Starbucks'],[/mc ?donald/i,"McDonald's"],[/burger king/i,'Burger King'],[/drogasil/i,'Drogasil'],[/droga ?raia/i,'Droga Raia'],[/pague menos/i,'Pague Menos'],[/carrefour/i,'Carrefour'],[/p[aã]o de a[cç]/i,'Pão de Açúcar'],[/assa[ií]/i,'Assaí'],[/magalu|magazine luiza/i,'Magalu'],[/kabum/i,'KaBuM!'],[/centauro/i,'Centauro'],[/renner/i,'Renner'],[/riachuelo/i,'Riachuelo'],[/decolar/i,'Decolar'],[/airbnb/i,'Airbnb'],[/booking/i,'Booking'],[/latam/i,'LATAM'],[/chubb/i,'Chubb Seguros'],[/picpay/i,'PicPay']];
+const PROC=/^(ebn|pg|pag|mp|nuv|jim\.com|kiwify|pagseguro|ps|ec|dl|dm|iz|sumup|stone|cielo|getnet|pp|paypal|htm|hotmart|ifd|ifood|mercadopago|mp\.?)\s*\*\s*/i;
+function prettyName(d){
+  let s=String(d||'').replace(/\s+/g,' ').trim(),m;
+  s=s.replace(/\s*-?\s*parcela\s*\d+\s*(\/|de)\s*\d+\s*$/i,'').replace(/[\s-]+\d{1,2}\s*\/\s*\d{1,2}\s*$/,'').replace(/[\s\-|]+$/,'');
+  if(m=s.match(/^(?:transfer[eê]ncia\s+)?pix\s+(enviad[oa]|recebid[oa])\s+(?:para\s+|de\s+)?(.+)$/i))return (/^e/i.test(m[1])?'Pix para ':'Pix de ')+titleCase(m[2].replace(/\s*-.*$/,''));
+  if(m=s.match(/^transfer[eê]ncia\s+(enviada|recebida)(?:\s+pelo pix)?\s*[|\-]\s*(.+)$/i))return (/^e/i.test(m[1])?'Transferência para ':'Transferência de ')+titleCase(m[2].replace(/\s*-.*$/,''));
+  if(m=s.match(/^(?:ted|doc)\s+(recebid[oa]|enviad[oa])\s+(?:de|para)\s+(.+)$/i))return (/^e/i.test(m[1])?'TED para ':'TED de ')+titleCase(m[2]);
+  if(m=s.match(/^pagamento com (?:qr )?pix\s+(.+)$/i))s=m[1];
+  if(m=s.match(/^pagamento de assinatura\s+(.+)$/i))s=m[1];
+  if(m=s.match(/^compra no d[eé]bito(?: via nupay)?\s*[-|]\s*(.+)$/i))s=m[1];
+  for(const [re,b] of BRANDS)if(re.test(s))return b;
+  s=s.replace(PROC,'').replace(/\*/g,' ');
+  s=s.replace(/[\s,.-]*\b(ltda|s\.?\s?a\.?|me|eireli|epp)\.?\s*$/i,'').replace(/\s+do brasil\b.*$/i,'').trim();
+  const letters=s.replace(/[^A-Za-zÀ-ú]/g,''),upper=s.replace(/[^A-ZÀ-Ú]/g,'');
+  if(letters.length>3&&upper.length/letters.length>.6)s=s.toLowerCase().replace(/(^|\s)(\S)/g,(x,a,b)=>a+b.toUpperCase());
+  s=titleCase(s.replace(/[\s\-|·,]+$/,'')).replace(/^\S/,c=>c.toUpperCase());
+  return s.length>40?s.slice(0,40).trim()+'…':(s||String(d||''));
+}
 const bankColor=n=>{for(const [re,c] of BANKC)if(re.test(n))return c;return undefined};
 const fold=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 // Movimentos entre contas suas: reserva/cofrinho do Mercado Pago e Pix/TED para o seu próprio nome.
@@ -52,5 +73,5 @@ function catOf(desc,amount,hint,rules,owner){
   return amount>0?'Receitas':'Outros';
 }
 function instOf(desc){const m=String(desc).match(/(?:parcela\s*)?(\d{1,2})\s*\/\s*(\d{1,2})\s*$/i)||String(desc).match(/parcela\s*(\d{1,2})\s*de\s*(\d{1,2})/i);if(m&&+m[1]>=1&&+m[2]>1&&+m[1]<=+m[2])return{n:+m[1],of:+m[2]};return null}
-return{CATN,KW,PG,normKey,titleCase,cleanDesc,bankColor,catOf,instOf,ownerFrom,isSelf,fold};
+return{CATN,KW,PG,normKey,titleCase,cleanDesc,bankColor,catOf,instOf,ownerFrom,isSelf,fold,prettyName};
 });
