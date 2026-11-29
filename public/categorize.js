@@ -1,6 +1,6 @@
 /* Tostão — categorização compartilhada entre o app (navegador) e o servidor (api/sync.js). */
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.TC=factory()})(typeof self!=='undefined'?self:this,function(){
-const CATN=['Alimentação','Mercado','Transporte','Moradia','Contas','Saúde','Lazer','Compras','Assinaturas','Educação','Viagem','Transferências','Receitas','Fatura do cartão','Outros'];
+const CATN=['Alimentação','Mercado','Transporte','Moradia','Contas','Saúde','Lazer','Compras','Assinaturas','Educação','Viagem','Transferências','Receitas','Fatura do cartão','Entre contas','Outros'];
 const KW=[
  [/pagamento (de )?fatura|pgto\.? fatura|pagamento recebido|pag fatura/i,'Fatura do cartão'],
  [/sal[aá]rio|pr[oó].?labore|rendimento|dividendo|reembolso/i,'Receitas'],
@@ -31,13 +31,25 @@ function cleanDesc(d){
 }
 const BANKC=[[/nubank|\bnu\b/i,'roxo'],[/inter\b/i,'laranja'],[/ita[uú]/i,'laranja'],[/santander|bradesco/i,'vermelho'],[/c6/i,'preto'],[/\bbb\b|banco do brasil|ourocard/i,'dourado'],[/caixa/i,'azul'],[/picpay|sicredi|sicoob/i,'verde'],[/mercado ?pago/i,'ciano'],[/xp\b|btg|rico/i,'preto'],[/neon/i,'ciano'],[/will/i,'dourado']];
 const bankColor=n=>{for(const [re,c] of BANKC)if(re.test(n))return c;return undefined};
-function catOf(desc,amount,hint,rules){
+const fold=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+// Movimentos entre contas suas: reserva/cofrinho do Mercado Pago e Pix/TED para o seu próprio nome.
+const INTERNAL=/^reserva$|dinheiro reservado|dinheiro retirado|guardar troco|cofrinho|caixinha|porquinho|aplica[cç][aã]o (em|no|na)|transfer[eê]ncia entre contas|mesma titularidade/i;
+function isSelf(desc,owner){
+  if(!owner||!owner.first||!owner.last)return false;
+  const d=fold(desc);
+  if(!/pix|transfer|ted\b|doc\b|recebid|enviad/.test(d))return false;
+  const w=d.split(/[^a-z]+/);
+  return w.includes(owner.first)&&w.includes(owner.last);
+}
+function ownerFrom(name){const t=fold(name).split(/[^a-z]+/).filter(x=>x.length>1&&!/^(da|de|do|das|dos)$/.test(x));return t.length>=2?{first:t[0],last:t[t.length-1]}:null}
+function catOf(desc,amount,hint,rules,owner){
   const k=normKey(desc);
   if(rules&&rules[k])return rules[k];
+  if(INTERNAL.test(String(desc).trim())||isSelf(desc,owner))return 'Entre contas';
   if(hint){for(const [re,c] of PG)if(re.test(hint))return c}
   for(const [re,c] of KW)if(re.test(desc))return c;
   return amount>0?'Receitas':'Outros';
 }
 function instOf(desc){const m=String(desc).match(/(?:parcela\s*)?(\d{1,2})\s*\/\s*(\d{1,2})\s*$/i)||String(desc).match(/parcela\s*(\d{1,2})\s*de\s*(\d{1,2})/i);if(m&&+m[1]>=1&&+m[2]>1&&+m[1]<=+m[2])return{n:+m[1],of:+m[2]};return null}
-return{CATN,KW,PG,normKey,titleCase,cleanDesc,bankColor,catOf,instOf};
+return{CATN,KW,PG,normKey,titleCase,cleanDesc,bankColor,catOf,instOf,ownerFrom,isSelf,fold};
 });

@@ -129,6 +129,7 @@ async function runSync(uid, days) {
   const db = sb();
   const settings = await db.getSettings(uid);
   const rules = settings.rules || {};
+  let ownerName = settings.ownerName || '';
   const first = !settings.lastSync;
   const span = days || (first ? 365 : 45);
   const from = new Date(Date.now() - span * 864e5).toISOString().slice(0, 10);
@@ -141,6 +142,12 @@ async function runSync(uid, days) {
   const rows = [];
   const report = [];
 
+  if (!ownerName) {
+    for (const item of items) {
+      try { const id = await P(key, `/identity?itemId=${encodeURIComponent(item)}`); if (id && id.fullName) { ownerName = id.fullName; break; } } catch (e) { console.log('identity', item, (e.message || '').slice(0, 80)); }
+    }
+  }
+  const owner = TC.ownerFrom(ownerName);
   await Promise.all(items.map(async (item) => {
     try { const it = await P(key, `/items/${encodeURIComponent(item)}`); console.log('item', JSON.stringify({ id: item, status: it.status, executionStatus: it.executionStatus, lastUpdatedAt: it.lastUpdatedAt, error: it.error && (it.error.code || it.error.message) })); } catch (e) { console.log('item', item, 'erro ao ler status:', e.message); }
     const accs = (await P(key, `/accounts?itemId=${encodeURIComponent(item)}`)).results || [];
@@ -184,7 +191,7 @@ async function runSync(uid, days) {
             description: desc,
             amount: amt,
             account: name,
-            cat: TC.catOf(desc, amt, t.category, rules),
+            cat: TC.catOf(desc, amt, t.category, rules, owner),
             inst,
             manual: false,
             source: 'pluggy',
@@ -201,7 +208,7 @@ async function runSync(uid, days) {
   const novas = rows.length ? await db.insertNew(rows) : 0;
   const now = new Date().toISOString();
   const fresh = await db.getSettings(uid); // relê para não apagar algo que o app salvou no meio do caminho
-  await db.saveSettings(uid, { ...fresh, cards: { ...(fresh.cards || {}), ...cards }, balances, lastSync: now, lastSyncNew: novas });
+  await db.saveSettings(uid, { ...fresh, ownerName: ownerName || fresh.ownerName || '', owner, cards: { ...(fresh.cards || {}), ...cards }, balances, lastSync: now, lastSyncNew: novas });
   return { ok: true, novas, lidas: rows.length, contas: report, desde: from, em: now };
 }
 

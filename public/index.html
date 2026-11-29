@@ -272,9 +272,9 @@ svg text{font-family:Manrope,system-ui,sans-serif}
 <script src="/categorize.js"></script>
 <script>
 {
-const CATS={'Alimentação':'#ff7a59','Mercado':'#f2b84b','Transporte':'#4f8cff','Moradia':'#9b87f5','Contas':'#3cc8e0','Saúde':'#f0609e','Lazer':'#ffa94d','Compras':'#d77cf0','Assinaturas':'#2ec4a6','Educação':'#b5d334','Viagem':'#6fb1ff','Transferências':'#8a8f98','Receitas':'#3ddc97','Fatura do cartão':'#5c5f66','Outros':'#6b6e75'};
+const CATS={'Alimentação':'#ff7a59','Mercado':'#f2b84b','Transporte':'#4f8cff','Moradia':'#9b87f5','Contas':'#3cc8e0','Saúde':'#f0609e','Lazer':'#ffa94d','Compras':'#d77cf0','Assinaturas':'#2ec4a6','Educação':'#b5d334','Viagem':'#6fb1ff','Transferências':'#8a8f98','Receitas':'#3ddc97','Fatura do cartão':'#5c5f66','Entre contas':'#4b5563','Outros':'#6b6e75'};
 const CATN=Object.keys(CATS);
-const EXCL=new Set(['Fatura do cartão']);
+const EXCL=new Set(['Fatura do cartão','Entre contas']);
 const MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const BRL=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
 const brl=v=>BRL.format(v);
@@ -295,7 +295,7 @@ const merchant=d=>{const k=String(d).replace(/\s*-?\s*parcela.*$/i,'').replace(/
 const S={txs:[],budgets:{},cards:{},rules:{},balances:{},demo:false,month:CUR,tab:'inicio',q:'',fc:'',fa:'',chat:[],busy:false,loading:true,status:'',tv:'extrato',flow:'all',cpOpen:{},removedAcc:{},catSel:'',catAll:false,invSel:{},invAll:{},notCard:{},subIgnore:{},subForce:{}};
 
 const {normKey,cleanDesc,titleCase,bankColor,instOf}=TC;
-const catOf=(d,a,h)=>TC.catOf(d,a,h,S.rules);
+const catOf=(d,a,h)=>TC.catOf(d,a,h,S.rules,S.owner);
 const isCard=a=>!!S.cards[a];
 
 /* ---------- demo data (shown only until the first import) ---------- */
@@ -343,6 +343,7 @@ function migrate(){
   for(const t of S.txs){
     if(ren[t.account]){t.account=ren[t.account];ch=true}
     const d=cleanDesc(t.desc);if(d!==t.desc){t.desc=d;ch=true;if(!t.manual)t.cat=catOf(d,t.amount)}
+    if(!t.manual&&t.cat!=='Entre contas'&&catOf(t.desc,t.amount)==='Entre contas'){t.cat='Entre contas';ch=true}
   }
   for(const [o,n] of Object.entries(ren))if(S.cards[o]){S.cards[n]=S.cards[n]||S.cards[o];if(!S.cards[n].color&&bankColor(n))S.cards[n].color=bankColor(n);delete S.cards[o];ch=true}
   const sk=o=>JSON.stringify(Object.keys(o).sort().map(k=>[k,o[k]]));if(Object.keys(S.budgets).length&&sk(S.budgets)===sk(DEMO_BUD)){S.budgets={};ch=true}
@@ -353,7 +354,7 @@ function loadDemo(){S.demo=true;S.txs=demoData();S.cards={'Cartão Nubank':{clos
 
 /* ---------- storage: private per-person docs in the artifact db, else this browser ---------- */
 let SB=null,UID=null,MODE='mem',savedTx=new Map(),savedSettings='',saving=Promise.resolve();
-const settingsObj=()=>({budgets:S.budgets,cards:S.demo?(S.srvCards||{}):S.cards,rules:S.rules,balances:S.demo?(S.srvBalances||{}):S.balances,subIgnore:S.subIgnore,subForce:S.subForce,notCard:S.notCard,removedAcc:S.removedAcc,lastSync:S.lastSync||null,v:2});
+const settingsObj=()=>({budgets:S.budgets,cards:S.demo?(S.srvCards||{}):S.cards,rules:S.rules,balances:S.demo?(S.srvBalances||{}):S.balances,subIgnore:S.subIgnore,subForce:S.subForce,notCard:S.notCard,removedAcc:S.removedAcc,owner:S.owner||null,lastSync:S.lastSync||null,v:2});
 const txRow=t=>({user_id:UID,id:t.id,date:t.date,description:t.desc,amount:t.amount,account:t.account,cat:t.cat,inst:t.inst||null,manual:!!t.manual,source:t.source||'app'});
 function persist(){saving=saving.then(doPersist).catch(e=>{console.error(e);toast('Não consegui salvar agora. Verifique a internet.')})}
 async function doPersist(){
@@ -376,7 +377,7 @@ async function loadData(){
   if(e1)throw e1;
   const d=(st&&st.data)||{};
   S.srvCards=d.cards||{};S.srvBalances=d.balances||{};
-  S.budgets=d.budgets||{};S.cards=d.cards||{};S.rules=d.rules||{};S.balances=d.balances||{};S.subIgnore=d.subIgnore||{};S.subForce=d.subForce||{};S.notCard=d.notCard||{};S.removedAcc=d.removedAcc||{};S.lastSync=d.lastSync||null;S.budgetsDemo=false;
+  S.budgets=d.budgets||{};S.cards=d.cards||{};S.rules=d.rules||{};S.balances=d.balances||{};S.subIgnore=d.subIgnore||{};S.subForce=d.subForce||{};S.notCard=d.notCard||{};S.removedAcc=d.removedAcc||{};S.lastSync=d.lastSync||null;S.budgetsDemo=false;S.owner=d.owner||null;
   savedSettings=JSON.stringify(settingsObj());
   const rows=[];
   for(let from=0;;from+=1000){const {data,error}=await SB.from('transactions').select('id,date,description,amount,account,cat,inst,manual,source').eq('user_id',UID).order('date',{ascending:false}).range(from,from+999);if(error)throw error;rows.push(...data);if(data.length<1000)break}
@@ -583,7 +584,7 @@ function vCartoes(){
 }
 
 /* ---------- icons, subscriptions ---------- */
-const ICON={'Alimentação':'M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 1-3 3-3 6v3h3v9','Mercado':'M3 4h2l2.5 11h10l2-8H6.5M9 20h.01M17 20h.01','Transporte':'M5 16v-5l2-5h10l2 5v5M3 16h18M7 19v-3M17 19v-3M5 11h14','Moradia':'M4 11l8-7 8 7v9H4zM10 20v-5h4v5','Contas':'M13 3L5 14h6l-1 7 8-11h-6z','Saúde':'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z','Lazer':'M4 7h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4zM14 7v12','Compras':'M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0','Assinaturas':'M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4','Educação':'M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5','Viagem':'M10 14l-6-2 1-2 7 1 4-5a1.5 1.5 0 0 1 2 2l-5 4 1 7-2 1-2-6','Transferências':'M5 8h13l-3-3M19 16H6l3 3','Receitas':'M12 4v10M8 10l4 4 4-4M4 16v3h16v-3','Fatura do cartão':'M3 6h18v12H3zM3 10h18M7 15h3','Outros':'M6 12h.01M12 12h.01M18 12h.01'};
+const ICON={'Alimentação':'M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 1-3 3-3 6v3h3v9','Mercado':'M3 4h2l2.5 11h10l2-8H6.5M9 20h.01M17 20h.01','Transporte':'M5 16v-5l2-5h10l2 5v5M3 16h18M7 19v-3M17 19v-3M5 11h14','Moradia':'M4 11l8-7 8 7v9H4zM10 20v-5h4v5','Contas':'M13 3L5 14h6l-1 7 8-11h-6z','Saúde':'M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z','Lazer':'M4 7h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4zM14 7v12','Compras':'M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0','Assinaturas':'M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4','Educação':'M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5','Viagem':'M10 14l-6-2 1-2 7 1 4-5a1.5 1.5 0 0 1 2 2l-5 4 1 7-2 1-2-6','Transferências':'M5 8h13l-3-3M19 16H6l3 3','Receitas':'M12 4v10M8 10l4 4 4-4M4 16v3h16v-3','Fatura do cartão':'M3 6h18v12H3zM3 10h18M7 15h3','Entre contas':'M7 4l-3 3 3 3M4 7h11a4 4 0 0 1 0 8h-1M17 20l3-3-3-3M20 17H9a4 4 0 0 1 0-8h1','Outros':'M6 12h.01M12 12h.01M18 12h.01'};
 const icon=(c,sz=20)=>`<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICON[c]||ICON['Outros']}"/></svg>`;
 const FIXED=new Set(['Moradia','Contas']);
 function subscriptions(){
