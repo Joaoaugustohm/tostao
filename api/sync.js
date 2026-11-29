@@ -80,13 +80,26 @@ async function pluggyKey() {
 }
 const P = (key, path) => j(`${PLUGGY}${path}`, { headers: { 'X-API-KEY': key, Accept: 'application/json' } });
 
-function accountName(acc) {
-  const raw = acc.marketingName || acc.name || 'Conta';
-  const isCard = acc.type === 'CREDIT';
-  let name = TC.titleCase(raw);
-  if (isCard && !/cart/i.test(name)) name += ' cartão';
-  if (!isCard && !/conta/i.test(name)) name += ' conta';
-  return name.slice(0, 40);
+function bankLabel(accs) {
+  const b = accs.find((a) => a.type === 'BANK') || accs[0] || {};
+  const raw = String(b.marketingName || b.name || '');
+  if (/nu pagamentos|nubank/i.test(raw)) return 'Nubank';
+  if (/mercado ?pago/i.test(raw)) return 'Mercado Pago';
+  const clean = raw.replace(/\s*-\s*institui[cç][aã]o.*$/i, '').replace(/\s*(S\.?\s?A\.?|LTDA)\b.*$/i, '').trim();
+  return TC.titleCase(clean).slice(0, 24) || 'Banco';
+}
+// Nomes curtos e únicos: "Nubank conta", "Nubank cartão", "XP conta 2"...
+function accountNames(accs) {
+  const label = bankLabel(accs), used = {}, out = {};
+  const cards = accs.filter((a) => a.type === 'CREDIT');
+  for (const a of accs) {
+    let base;
+    if (a.type === 'CREDIT') base = cards.length > 1 ? `${label} ${TC.titleCase(String(a.marketingName || a.name || 'cartão'))}`.slice(0, 40) : `${label} cartão`;
+    else base = `${label} conta`;
+    used[base] = (used[base] || 0) + 1;
+    out[a.id] = used[base] > 1 ? `${base} ${used[base]}` : base;
+  }
+  return out;
 }
 const day = (iso) => String(iso || '').slice(0, 10);
 
@@ -109,8 +122,9 @@ async function runSync(uid, days) {
   for (const item of items) {
     try { const it = await P(key, `/items/${encodeURIComponent(item)}`); console.log('item', JSON.stringify({ id: item, status: it.status, executionStatus: it.executionStatus, lastUpdatedAt: it.lastUpdatedAt, error: it.error && (it.error.code || it.error.message) })); } catch (e) { console.log('item', item, 'erro ao ler status:', e.message); }
     const accs = (await P(key, `/accounts?itemId=${encodeURIComponent(item)}`)).results || [];
+    const names = accountNames(accs);
     for (const acc of accs) {
-      const name = accountName(acc);
+      const name = names[acc.id];
       if ((settings.removedAcc || {})[name]) continue; // conta que você removeu no app
       const isCard = acc.type === 'CREDIT';
       if (isCard) {
@@ -194,4 +208,4 @@ module.exports = async (req, res) => {
   }
 };
 module.exports.runSync = runSync;
-module.exports.accountName = accountName;
+module.exports.accountNames = accountNames;
