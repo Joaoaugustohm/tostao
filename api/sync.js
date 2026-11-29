@@ -71,12 +71,21 @@ function sb() {
 
 // ---------- Pluggy ----------
 async function pluggyKey() {
-  const r = await j(`${PLUGGY}/auth`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ clientId: env('PLUGGY_CLIENT_ID'), clientSecret: env('PLUGGY_CLIENT_SECRET') }),
-  });
-  return r.apiKey;
+  for (let tries = 0; ; tries++) {
+    try {
+      const r = await j(`${PLUGGY}/auth`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clientId: env('PLUGGY_CLIENT_ID'), clientSecret: env('PLUGGY_CLIENT_SECRET') }),
+        signal: AbortSignal.timeout(30000),
+      });
+      return r.apiKey;
+    } catch (e) {
+      if (tries >= 2 || !(e.name === 'TimeoutError' || /respondeu 50[234]/.test(e.message || ''))) throw e;
+      console.log('retry auth', e.message.slice(0, 60));
+      await new Promise((ok) => setTimeout(ok, 3000));
+    }
+  }
 }
 const P = async (key, path) => {
   const t0 = Date.now();
