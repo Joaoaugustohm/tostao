@@ -478,12 +478,17 @@ function prepBills(){for(const k in billCut)delete billCut[k];for(const t of S.t
 function invoices(name){
   prepBills();const c=S.cards[name],inv={};
   for(const t of S.txs){if(t.account!==name||EXCL.has(t.cat))continue;const k=invKey(t.date,c,t);inv[k]=(inv[k]||0)-t.amount}
-  const series={};
-  for(const t of S.txs){if(t.account!==name||!t.inst)continue;const k=normKey(t.desc)+'|'+t.inst.of+'|'+Math.round(t.amount);if(!series[k]||series[k].inst.n<t.inst.n)series[k]=t}
+  const groups={};
+  // mesma compra parcelada: mesmo nome e nº de parcelas, valor igual com tolerância de centavos (1ª parcela costuma vir arredondada)
+  for(const t of S.txs.filter(t=>t.account===name&&t.inst).sort((a,b)=>a.inst.n-b.inst.n||a.date.localeCompare(b.date))){
+    const g=groups[normKey(t.desc)+'|'+t.inst.of]||(groups[normKey(t.desc)+'|'+t.inst.of]=[]);
+    const m=g.find(x=>x.inst.n<t.inst.n&&Math.abs(x.amount-t.amount)<=Math.max(.15,Math.abs(t.amount)*.005));
+    if(m)g[g.indexOf(m)]=t;else g.push(t)}
+  const series=Object.values(groups).flat();
   const open=invKey(TODAY,c);
   const calc={...inv};
   if(c.bills)for(const [dy,v] of Object.entries(c.bills)){const k=bk(dy,c);if(k<open&&v>0)inv[k]=v} // fatura fechada: vale o valor oficial do banco
-  const fut={},futItems={};const parc=Object.values(series).map(t=>{const base=invKey(t.date,c,t),left=t.inst.of-t.inst.n;for(let i=1;i<=left;i++){const k=shiftYM(base,i);if(k<=open)continue;fut[k]=(fut[k]||0)-t.amount;(futItems[k]||(futItems[k]=[])).push({desc:merchant(t.desc),n:t.inst.n+i,of:t.inst.of,v:-t.amount,cat:t.cat})}return{desc:merchant(t.desc),n:t.inst.n,of:t.inst.of,v:-t.amount,left,end:shiftYM(base,left)}}).filter(p=>p.end>open);
+  const fut={},futItems={};const parc=series.map(t=>{const base=invKey(t.date,c,t),left=t.inst.of-t.inst.n;for(let i=1;i<=left;i++){const k=shiftYM(base,i);if(k<=open)continue;fut[k]=(fut[k]||0)-t.amount;(futItems[k]||(futItems[k]=[])).push({desc:merchant(t.desc),n:t.inst.n+i,of:t.inst.of,v:-t.amount,cat:t.cat})}return{desc:merchant(t.desc),n:t.inst.n,of:t.inst.of,v:-t.amount,left,end:shiftYM(base,left)}}).filter(p=>p.end>open);
   return{inv,calc,fut,futItems,parc:parc.sort((a,b)=>b.v*b.left-a.v*a.left),open};
 }
 function budgetState(ym){
@@ -571,9 +576,12 @@ function vCartoes(){
   if(!names.length)h+='<section class="panel"><p class="empty">Nenhuma conta marcada como cartão de crédito.</p></section>';
   for(const n of names){
     const c=S.cards[n],I=invoices(n),open=I.inv[I.open]||0,[c1,c2]=cardColor(n);
-    const futT=Object.values(I.fut).reduce((a,b)=>a+b,0);
+    let futT=Object.values(I.fut).reduce((a,b)=>a+b,0);
+    // o banco informa o total usado do limite (fatura atual + próximas): usa isso quando existe
+    if(c.cur!=null&&c.avail!=null&&c.cur>=open)futT=c.cur-open;
+    const lim=c.cur!=null&&c.avail!=null?c.cur+c.avail:(c.limit||0);
     const avail=c.avail!=null?Math.max(0,c.avail):Math.max(0,(c.limit||0)-open-futT);
-    const pOpen=c.limit?Math.min(100,open/c.limit*100):0,pFut=c.limit?Math.min(100-pOpen,futT/c.limit*100):0;
+    const pOpen=lim?Math.min(100,open/lim*100):0,pFut=lim?Math.min(100-pOpen,futT/lim*100):0;
     const [oy,om]=I.open.split('-').map(Number);const dueYM=c.due>c.close?I.open:shiftYM(I.open,1);
     h+=`<section class="panel" style="--cc:${c1}"><div class="cw">
       <div><div class="cc" style="--c1:${c1};--c2:${c2}">
@@ -590,7 +598,7 @@ function vCartoes(){
         <div class="fig sm" data-chart="inv" data-card="${esc(n)}"></div>
         ${invDetail(n)}
       </div></div>
-      ${I.parc.length?`<button class="parch" data-parc="${esc(n)}" aria-expanded="${!!S.parcOpen[n]}"><span><b>Compras parceladas</b><span class="note">${I.parc.length} ${I.parc.length>1?'compras':'compra'} · faltam ${brl0(futT)}</span></span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="transition:transform .2s;${S.parcOpen[n]?'transform:rotate(180deg)':''}"><path d="M6 9l6 6 6-6"/></svg></button>${!S.parcOpen[n]?'':I.parc.map(p=>`<div class="parc"><span class="n">${esc(p.desc)}</span><span class="num">${brl(p.v)}<span class="note">/mês</span></span><div class="dots">${[...Array(p.of)].map((_,i)=>`<i class="${i<p.n?'on':''}"></i>`).join('')}</div><span class="note">${p.n} de ${p.of} · termina em ${ymLabel(p.end,1)}/${p.end.slice(2,4)}</span><span class="note num">faltam ${brl0(p.v*p.left)}</span></div>`).join('')}`:''}
+      ${I.parc.length?`<button class="parch" data-parc="${esc(n)}" aria-expanded="${!!S.parcOpen[n]}"><span><b>Compras parceladas</b><span class="note">${I.parc.length} ${I.parc.length>1?'compras':'compra'} · faltam ${brl0(I.parc.reduce((a,p)=>a+p.v*p.left,0))}</span></span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="transition:transform .2s;${S.parcOpen[n]?'transform:rotate(180deg)':''}"><path d="M6 9l6 6 6-6"/></svg></button>${!S.parcOpen[n]?'':I.parc.map(p=>`<div class="parc"><span class="n">${esc(p.desc)}</span><span class="num">${brl(p.v)}<span class="note">/mês</span></span><div class="dots">${[...Array(p.of)].map((_,i)=>`<i class="${i<p.n?'on':''}"></i>`).join('')}</div><span class="note">${p.n} de ${p.of} · termina em ${ymLabel(p.end,1)}/${p.end.slice(2,4)}</span><span class="note num">faltam ${brl0(p.v*p.left)}</span></div>`).join('')}`:''}
       <details class="adj"><summary>Ajustes do cartão</summary><div class="set">
         <label>Fecha dia<input type="number" min="1" max="31" inputmode="numeric" data-card="${esc(n)}" data-k="close" value="${c.close}"></label>
         <label>Vence dia<input type="number" min="1" max="31" inputmode="numeric" data-card="${esc(n)}" data-k="due" value="${c.due}"></label>
