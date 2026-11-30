@@ -389,7 +389,7 @@ async function loadData(){
   S.budgets=d.budgets||{};S.cards=d.cards||{};S.rules=d.rules||{};S.balances=d.balances||{};S.subIgnore=d.subIgnore||{};S.names=d.names||{};S.subForce=d.subForce||{};S.notCard=d.notCard||{};S.removedAcc=d.removedAcc||{};S.lastSync=d.lastSync||null;S.budgetsDemo=false;S.owner=(d.ownerName&&TC.ownerFrom(d.ownerName))||d.owner||null;
   savedSettings=JSON.stringify(settingsObj());
   const rows=[];
-  for(let from=0;;from+=1000){const {data,error}=await SB.from('transactions').select('id,date,description,amount,account,cat,inst,manual,source').eq('user_id',UID).order('date',{ascending:false}).range(from,from+999);if(error)throw error;rows.push(...data);if(data.length<1000)break}
+  for(let from=0;;from+=1000){const {data,error}=await SB.from('transactions').select('id,date,description,amount,account,cat,inst,manual,source,bill').eq('user_id',UID).order('date',{ascending:false}).range(from,from+999);if(error)throw error;rows.push(...data);if(data.length<1000)break}
   savedTx=new Map();
   S.txs=rows.map(r=>{const t={id:r.id,date:String(r.date).slice(0,10),desc:r.description,amount:Number(r.amount),account:r.account,cat:r.cat||catOf(r.description,Number(r.amount))};if(r.inst)t.inst=r.inst;if(r.bill)t.bill=r.bill;if(r.manual)t.manual=true;if(r.source)t.source=r.source;savedTx.set(t.id,JSON.stringify(txRow(t)));return t});
   S.demo=false;
