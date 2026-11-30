@@ -372,7 +372,7 @@ async function doPersist(){
   if(st!==savedSettings){
     const {data:sv}=await SB.from('settings').select('data').eq('user_id',UID).maybeSingle();
     const d=sv&&sv.data;
-    if(d&&d.lastSync&&(!S.lastSync||d.lastSync>S.lastSync)){S.lastSync=d.lastSync;S.srvCards=d.cards||S.srvCards;S.srvBalances=d.balances||S.srvBalances;if(!S.demo){S.balances=d.balances||S.balances;for(const [n,c] of Object.entries(d.cards||{}))if(!S.cards[n])S.cards[n]=c}st=JSON.stringify(settingsObj())}const {error}=await SB.from('settings').upsert({user_id:UID,data:JSON.parse(st),updated_at:new Date().toISOString()});if(error)throw error;savedSettings=st}
+    if(d&&d.lastSync&&(!S.lastSync||d.lastSync>S.lastSync)){S.lastSync=d.lastSync;S.srvCards=d.cards||S.srvCards;S.srvBalances=d.balances||S.srvBalances;if(!S.demo){S.balances=d.balances||S.balances;for(const [n,c] of Object.entries(d.cards||{})){if(!S.cards[n])S.cards[n]=c;else if(c.bills)S.cards[n].bills=c.bills}}st=JSON.stringify(settingsObj())}const {error}=await SB.from('settings').upsert({user_id:UID,data:JSON.parse(st),updated_at:new Date().toISOString()});if(error)throw error;savedSettings=st}
   if(S.demo)return;
   const cur=new Map(S.txs.map(t=>[t.id,t])),up=[];
   for(const [id,t] of cur){const r=txRow(t),j=JSON.stringify(r);if(savedTx.get(id)!==j)up.push([r,j])}
