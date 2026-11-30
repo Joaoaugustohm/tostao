@@ -372,7 +372,7 @@ async function doPersist(){
   if(st!==savedSettings){
     const {data:sv}=await SB.from('settings').select('data').eq('user_id',UID).maybeSingle();
     const d=sv&&sv.data;
-    if(d&&d.lastSync&&(!S.lastSync||d.lastSync>S.lastSync)){S.lastSync=d.lastSync;S.srvCards=d.cards||S.srvCards;S.srvBalances=d.balances||S.srvBalances;if(!S.demo){S.balances=d.balances||S.balances;for(const [n,c] of Object.entries(d.cards||{})){if(!S.cards[n])S.cards[n]=c;else if(c.bills)S.cards[n].bills=c.bills}}st=JSON.stringify(settingsObj())}const {error}=await SB.from('settings').upsert({user_id:UID,data:JSON.parse(st),updated_at:new Date().toISOString()});if(error)throw error;savedSettings=st}
+    if(d&&d.lastSync&&(!S.lastSync||d.lastSync>S.lastSync)){S.lastSync=d.lastSync;S.srvCards=d.cards||S.srvCards;S.srvBalances=d.balances||S.srvBalances;if(!S.demo){S.balances=d.balances||S.balances;for(const [n,c] of Object.entries(d.cards||{})){if(!S.cards[n])S.cards[n]=c;else{for(const f of ['bills','avail','cur','at','limit'])if(c[f]!=null)S.cards[n][f]=c[f]}}}st=JSON.stringify(settingsObj())}const {error}=await SB.from('settings').upsert({user_id:UID,data:JSON.parse(st),updated_at:new Date().toISOString()});if(error)throw error;savedSettings=st}
   if(S.demo)return;
   const cur=new Map(S.txs.map(t=>[t.id,t])),up=[];
   for(const [id,t] of cur){const r=txRow(t),j=JSON.stringify(r);if(savedTx.get(id)!==j)up.push([r,j])}
@@ -570,7 +570,7 @@ function vCartoes(){
   for(const n of names){
     const c=S.cards[n],I=invoices(n),open=I.inv[I.open]||0,[c1,c2]=cardColor(n);
     const futT=Object.values(I.fut).reduce((a,b)=>a+b,0);
-    const avail=Math.max(0,(c.limit||0)-open-futT);
+    const avail=c.avail!=null?Math.max(0,c.avail):Math.max(0,(c.limit||0)-open-futT);
     const pOpen=c.limit?Math.min(100,open/c.limit*100):0,pFut=c.limit?Math.min(100-pOpen,futT/c.limit*100):0;
     const [oy,om]=I.open.split('-').map(Number);const dueYM=c.due>c.close?I.open:shiftYM(I.open,1);
     h+=`<section class="panel" style="--cc:${c1}"><div class="cw">
@@ -583,7 +583,7 @@ function vCartoes(){
       ${S.cpOpen[n]?`<div class="swatches" role="group" aria-label="Cor do cartão">${Object.entries(CARDP).map(([k,[lab,a,b]])=>`<button class="sw" style="--a:${a};--b:${b}" aria-label="${lab}" title="${lab}" aria-pressed="${cardColor(n)[2]===k}" data-ccolor="${esc(n)}|${k}"></button>`).join('')}</div>`:''}</div></div>
       <div>
         ${c.limit?`<h2>Limite</h2><div class="lim" role="img" aria-label="Uso do limite"><i style="width:${pOpen.toFixed(1)}%;background:${c1}"></i><i style="width:${pFut.toFixed(1)}%;background:color-mix(in srgb,${c1} 40%,transparent)"></i></div>
-        <div class="limleg"><div><i style="background:${c1}"></i>Fatura<b>${brl0(open)}</b></div><div><i style="background:color-mix(in srgb,${c1} 40%,transparent)"></i>Parcelas<b>${brl0(futT)}</b></div><div><i style="background:var(--s2)"></i>Livre<b>${brl0(avail)}</b></div></div>`:`<h2>Limite</h2><p class="note">Informe o limite em “Ajustes do cartão” para ver quanto está livre.</p>`}
+        <div class="limleg"><div><i style="background:${c1}"></i>Fatura<b>${brl0(open)}</b></div><div><i style="background:color-mix(in srgb,${c1} 40%,transparent)"></i>Próximas<b>${brl0(futT)}</b></div><div><i style="background:var(--s2)"></i>Livre<b>${brl0(avail)}</b></div></div>`:`<h2>Limite</h2><p class="note">Informe o limite em “Ajustes do cartão” para ver quanto está livre.</p>`}
         <h2 style="margin-top:20px">Faturas</h2><p class="sub">Toque num mês para ver o que vem nele</p>
         <div class="fig sm" data-chart="inv" data-card="${esc(n)}"></div>
         ${invDetail(n)}

@@ -172,6 +172,10 @@ async function runSync(uid, days) {
         if (cd.balanceCloseDate) c.close = +day(cd.balanceCloseDate).slice(8, 10);
         if (cd.balanceDueDate) c.due = +day(cd.balanceDueDate).slice(8, 10);
         if (cd.creditLimit) c.limit = Number(cd.creditLimit);
+        if (cd.availableCreditLimit != null) c.avail = Number(cd.availableCreditLimit); else delete c.avail;
+        if (typeof acc.balance === 'number') c.cur = Math.round(acc.balance * 100) / 100;
+        c.at = new Date().toISOString();
+        console.log('card', name, JSON.stringify({ limit: cd.creditLimit, avail: cd.availableCreditLimit, balance: acc.balance, close: cd.balanceCloseDate, due: cd.balanceDueDate, min: cd.minimumPayment }));
         // faturas fechadas, direto do banco: valor oficial e a qual fatura cada compra pertence
         try {
           const b = await P(key, `/bills?accountId=${encodeURIComponent(acc.id)}`);
