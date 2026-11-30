@@ -466,9 +466,9 @@ function invoices(name){
   const c=S.cards[name],inv={};
   for(const t of S.txs){if(t.account!==name||EXCL.has(t.cat))continue;const k=invKey(t.date,c);inv[k]=(inv[k]||0)-t.amount}
   const series={};
-  for(const t of S.txs){if(t.account!==name||!t.inst||t.inst.n>=t.inst.of)continue;const k=normKey(t.desc)+'|'+t.amount;if(!series[k]||series[k].inst.n<t.inst.n)series[k]=t}
-  const fut={},futItems={};const parc=Object.values(series).map(t=>{const base=invKey(t.date,c),left=t.inst.of-t.inst.n;for(let i=1;i<=left;i++){const k=shiftYM(base,i);fut[k]=(fut[k]||0)-t.amount;(futItems[k]||(futItems[k]=[])).push({desc:merchant(t.desc),n:t.inst.n+i,of:t.inst.of,v:-t.amount,cat:t.cat})}return{desc:merchant(t.desc),n:t.inst.n,of:t.inst.of,v:-t.amount,left,end:shiftYM(base,left)}});
+  for(const t of S.txs){if(t.account!==name||!t.inst)continue;const k=normKey(t.desc)+'|'+t.inst.of+'|'+Math.round(t.amount);if(!series[k]||series[k].inst.n<t.inst.n)series[k]=t}
   const open=invKey(TODAY,c);
+  const fut={},futItems={};const parc=Object.values(series).map(t=>{const base=invKey(t.date,c),left=t.inst.of-t.inst.n;for(let i=1;i<=left;i++){const k=shiftYM(base,i);if(k<=open)continue;fut[k]=(fut[k]||0)-t.amount;(futItems[k]||(futItems[k]=[])).push({desc:merchant(t.desc),n:t.inst.n+i,of:t.inst.of,v:-t.amount,cat:t.cat})}return{desc:merchant(t.desc),n:t.inst.n,of:t.inst.of,v:-t.amount,left,end:shiftYM(base,left)}}).filter(p=>p.end>open);
   return{inv,fut,futItems,parc:parc.sort((a,b)=>b.v*b.left-a.v*a.left),open};
 }
 function budgetState(ym){
