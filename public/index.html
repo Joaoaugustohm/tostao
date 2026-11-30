@@ -219,6 +219,9 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(9,9
 .cpick .swatches{margin-top:10px;padding:12px;background:var(--s2);border:1px solid var(--line);border-radius:16px}
 .top .imp{margin-left:auto;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border-radius:12px;font-size:15px}
 .mvinv{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-6px 0 14px;padding:6px 6px 6px 14px;border:1px solid var(--line);border-radius:12px;background:var(--s2)}.mvinv .btn{min-height:40px;padding:0 12px}
+.skel{display:flex;flex-direction:column;gap:14px;padding-top:8px}.sk{height:64px;border-radius:16px;background:linear-gradient(90deg,var(--s2) 0%,var(--s3,#202024) 50%,var(--s2) 100%);background-size:200% 100%;animation:skel 1.2s ease-in-out infinite}
+.sk.h{height:28px;width:40%}.sk.big{height:180px}.sk-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@keyframes skel{from{background-position:100% 0}to{background-position:-100% 0}}@media (prefers-reduced-motion:reduce){.sk{animation:none}}
 .parch{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;margin-top:20px;padding:14px 16px;min-height:56px;border-radius:14px;border:1px solid var(--line);background:var(--s2);color:var(--ink);text-align:left;cursor:pointer;font:inherit}
 .parch>span{display:flex;flex-direction:column;gap:2px}.parch b{font-size:16px}.parch svg{color:var(--mute);flex:none}
 .btn.icon-only{width:44px;min-width:44px;padding:0;justify-content:center}
@@ -409,9 +412,9 @@ async function boot(){
     SB=supabase.createClient(cfg.url,cfg.anon,{auth:{persistSession:true,autoRefreshToken:true}});
     if(cfg.ai)SAMPLE=aiCall;
     const {data:{session}}=await SB.auth.getSession();
-    if(!session){S.auth='login';S.loading=false;render();return}
+    if(!session){loadDemo();S.auth='login';S.loading=false;render();return}
     UID=session.user.id;MODE='sb';S.auth='ok';await loadData();
-  }catch(e){console.error(e);S.loading=false;S.status='Não consegui conectar ao servidor. Confira as variáveis do Supabase na Vercel.';render()}
+  }catch(e){console.error(e);loadDemo();S.loading=false;S.status='Não consegui conectar ao servidor. Confira as variáveis do Supabase na Vercel.';render()}
 }
 async function doLogin(email,pass){
   const {data,error}=await SB.auth.signInWithPassword({email,password:pass});
@@ -859,6 +862,7 @@ function render(){
   document.querySelectorAll('.tab').forEach(b=>b.dataset.tab===S.tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   const dm=document.getElementById('demo');
   dm.innerHTML=S.loading?'<div class="demo">Carregando seus dados…</div>':S.status?`<div class="demo">${esc(S.status)}</div>`:S.demo?`<div class="demo">Dados de exemplo. <button data-act="sync">Sincronize seus bancos</button> ou <button data-act="import">importe um extrato</button>.</div>`:'';
+  if(S.loading){view.innerHTML=`<section class="skel" aria-busy="true" aria-label="Carregando seus dados"><div class="sk h"></div><div class="sk-row"><div class="sk"></div><div class="sk"></div></div><div class="sk big"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></section>`;return}
   try{view.innerHTML=VIEWS[S.tab]()}catch(err){console.error(err);view.innerHTML='<section class="panel"><p class="empty">Algo deu errado nesta tela: '+esc(err&&err.message||err)+'</p></section>'}
   drawFigs();
   if(S.tab==='chat'){const c=document.getElementById('chat');if(c&&S.chat.length)c.lastElementChild.scrollIntoView({block:'end'})}
@@ -1104,7 +1108,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&layer.innerHTML)clo
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(VIEWS[h]&&h!==S.tab){S.tab=h;render()}});
 
 const h0=location.hash.slice(1);if(VIEWS[h0])S.tab=h0;
-loadDemo();render();boot();
+S.loading=true;render();boot(); // sem dados de exemplo na abertura: mostra o esqueleto até os seus dados chegarem
 }
 </script>
 </body>
