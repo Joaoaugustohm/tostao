@@ -218,6 +218,8 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(9,9
 .sw.sm{width:26px;height:26px}
 .cpick .swatches{margin-top:10px;padding:12px;background:var(--s2);border:1px solid var(--line);border-radius:16px}
 .top .imp{margin-left:auto;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border-radius:12px;font-size:15px}
+.parch{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;margin-top:20px;padding:14px 16px;min-height:56px;border-radius:14px;border:1px solid var(--line);background:var(--s2);color:var(--ink);text-align:left;cursor:pointer;font:inherit}
+.parch>span{display:flex;flex-direction:column;gap:2px}.parch b{font-size:16px}.parch svg{color:var(--mute);flex:none}
 .btn.icon-only{width:44px;min-width:44px;padding:0;justify-content:center}
 @media (max-width:699px){.acts.txa{flex-wrap:nowrap;gap:2px;align-items:center}.acts.txa .btn:first-child{margin-right:auto;flex:none}.acts.txa .btn.quiet{padding:0 10px;min-width:44px;justify-content:center;white-space:nowrap;font-size:13px;gap:6px}.acts.txa .btn.quiet .lbl{display:none}}
 .btn.quiet{display:inline-flex;align-items:center;gap:8px;color:var(--mute);border-color:transparent}
@@ -301,7 +303,7 @@ const hash=s=>{let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>
 const dn=d=>(S.names&&S.names[d])||TC.prettyName(d);
 const merchant=d=>{const k=dn(d);return k.length>32?k.slice(0,32)+'…':k};
 
-const S={txs:[],budgets:{},cards:{},rules:{},balances:{},demo:false,month:CUR,tab:'inicio',q:'',fc:'',fa:'',chat:[],busy:false,loading:true,status:'',tv:'extrato',flow:'all',cpOpen:{},removedAcc:{},catSel:'',catAll:false,invSel:{},invAll:{},notCard:{},subIgnore:{},subForce:{}};
+const S={txs:[],budgets:{},cards:{},rules:{},balances:{},demo:false,month:CUR,tab:'inicio',q:'',fc:'',fa:'',chat:[],busy:false,loading:true,status:'',tv:'extrato',flow:'all',cpOpen:{},parcOpen:{},removedAcc:{},catSel:'',catAll:false,invSel:{},invAll:{},notCard:{},subIgnore:{},subForce:{}};
 
 const {normKey,cleanDesc,titleCase,bankColor,instOf}=TC;
 const catOf=(d,a,h)=>TC.catOf(d,a,h,S.rules,S.owner);
@@ -588,7 +590,7 @@ function vCartoes(){
         <div class="fig sm" data-chart="inv" data-card="${esc(n)}"></div>
         ${invDetail(n)}
       </div></div>
-      ${I.parc.length?`<h2 style="margin-top:20px">Compras parceladas</h2><p class="sub">Faltam ${brl0(futT)} no total</p>${I.parc.map(p=>`<div class="parc"><span class="n">${esc(p.desc)}</span><span class="num">${brl(p.v)}<span class="note">/mês</span></span><div class="dots">${[...Array(p.of)].map((_,i)=>`<i class="${i<p.n?'on':''}"></i>`).join('')}</div><span class="note">${p.n} de ${p.of} · termina em ${ymLabel(p.end,1)}/${p.end.slice(2,4)}</span><span class="note num">faltam ${brl0(p.v*p.left)}</span></div>`).join('')}`:''}
+      ${I.parc.length?`<button class="parch" data-parc="${esc(n)}" aria-expanded="${!!S.parcOpen[n]}"><span><b>Compras parceladas</b><span class="note">${I.parc.length} ${I.parc.length>1?'compras':'compra'} · faltam ${brl0(futT)}</span></span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="transition:transform .2s;${S.parcOpen[n]?'transform:rotate(180deg)':''}"><path d="M6 9l6 6 6-6"/></svg></button>${!S.parcOpen[n]?'':I.parc.map(p=>`<div class="parc"><span class="n">${esc(p.desc)}</span><span class="num">${brl(p.v)}<span class="note">/mês</span></span><div class="dots">${[...Array(p.of)].map((_,i)=>`<i class="${i<p.n?'on':''}"></i>`).join('')}</div><span class="note">${p.n} de ${p.of} · termina em ${ymLabel(p.end,1)}/${p.end.slice(2,4)}</span><span class="note num">faltam ${brl0(p.v*p.left)}</span></div>`).join('')}`:''}
       <details class="adj"><summary>Ajustes do cartão</summary><div class="set">
         <label>Fecha dia<input type="number" min="1" max="31" inputmode="numeric" data-card="${esc(n)}" data-k="close" value="${c.close}"></label>
         <label>Vence dia<input type="number" min="1" max="31" inputmode="numeric" data-card="${esc(n)}" data-k="due" value="${c.due}"></label>
@@ -1004,7 +1006,7 @@ async function aiCategorize(){
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
-  const el=e.target.closest('[data-plain],[data-rmacc],[data-rmaccok],[data-catsel],[data-catall],[data-catext],[data-inv],[data-invall],[data-yr],[data-pickm],[data-cp],[data-tv],[data-flow],[data-fc],[data-fcmore],[data-unsub],[data-bud],[data-bstep],[data-bset],[data-savebud],[data-rmbud],[data-pick],[data-ccolor],[data-setm],[data-act],[data-tab],[data-tx],[data-close],[data-ask],[data-savetx],[data-deltx],[data-mkcard],[data-uncard]');if(!el)return;
+  const el=e.target.closest('[data-plain],[data-rmacc],[data-rmaccok],[data-catsel],[data-catall],[data-catext],[data-inv],[data-invall],[data-yr],[data-pickm],[data-cp],[data-tv],[data-flow],[data-fc],[data-fcmore],[data-parc],[data-unsub],[data-bud],[data-bstep],[data-bset],[data-savebud],[data-rmbud],[data-pick],[data-ccolor],[data-setm],[data-act],[data-tab],[data-tx],[data-close],[data-ask],[data-savetx],[data-deltx],[data-mkcard],[data-uncard]');if(!el)return;
   if(el.dataset.close!==undefined&&e.target!==el&&el.classList.contains('ov'))return;
   const a=el.dataset.act;
   if(el.dataset.plain){const n=el.dataset.plain;S.notCard[n]=1;persist();render();toast('“'+n+'” ficou como conta comum.');return}
@@ -1021,6 +1023,7 @@ document.addEventListener('click',e=>{
   if(el.dataset.cp){const n=el.dataset.cp;S.cpOpen[n]=!S.cpOpen[n];render();return}
   if(el.dataset.tv){S.tv=el.dataset.tv;render();return}
   if(el.dataset.flow){S.flow=el.dataset.flow;render();return}
+  if(el.dataset.parc!==undefined){const k=el.dataset.parc;S.parcOpen[k]=!S.parcOpen[k];render();return}
   if(el.dataset.fcmore!==undefined){S.fcOpen=!S.fcOpen;render();return}
   if(el.dataset.fc!==undefined){S.fc=S.fc===el.dataset.fc?'':el.dataset.fc;render();return}
   if(el.dataset.unsub){S.subIgnore[el.dataset.unsub]=1;delete S.subForce[el.dataset.unsub];persist();render();toast('Removido das recorrentes.');return}
