@@ -54,6 +54,14 @@ function sb() {
       });
     },
     // Insere só transações novas; as que já existem (inclusive as que você editou) ficam como estão.
+    async setBills(uid, list) {
+      let n = 0;
+      for (let i = 0; i < list.length; i += 1000) {
+        const out = await j(`${url}/rest/v1/rpc/set_bills`, { method: 'POST', headers: h, body: JSON.stringify({ p_uid: uid, p: list.slice(i, i + 1000) }) });
+        n += Number(out) || 0;
+      }
+      return n;
+    },
     async insertNew(rows) {
       let n = 0;
       for (let i = 0; i < rows.length; i += 500) {
@@ -140,6 +148,7 @@ async function runSync(uid, days) {
   const cards = { ...(settings.cards || {}) };
   const balances = { ...(settings.balances || {}) };
   const rows = [];
+  const billYm = {};
   const report = [];
 
   if (!ownerName) {
@@ -163,6 +172,14 @@ async function runSync(uid, days) {
         if (cd.balanceCloseDate) c.close = +day(cd.balanceCloseDate).slice(8, 10);
         if (cd.balanceDueDate) c.due = +day(cd.balanceDueDate).slice(8, 10);
         if (cd.creditLimit) c.limit = Number(cd.creditLimit);
+        // faturas fechadas, direto do banco: valor oficial e a qual fatura cada compra pertence
+        try {
+          const b = await P(key, `/bills?accountId=${encodeURIComponent(acc.id)}`);
+          const bills = {};
+          for (const x of (b.results || [])) { if (!x.dueDate) continue; const ym = day(x.dueDate).slice(0, 7); billYm[x.id] = ym; bills[ym] = Math.round(Number(x.totalAmount || 0) * 100) / 100; }
+          if (Object.keys(bills).length) c.bills = bills;
+          console.log('bills', name, Object.keys(bills).length);
+        } catch (e) { console.log('bills', name, 'erro:', (e.message || '').slice(0, 80)); if (prev.bills) c.bills = prev.bills; }
         c.color = prev.color || TC.bankColor(name);
         if (!c.color) delete c.color;
         cards[name] = c;
@@ -195,6 +212,7 @@ async function runSync(uid, days) {
             inst,
             manual: false,
             source: 'pluggy',
+            bill: (meta.billId && billYm[meta.billId]) || null,
           });
           n++;
         }
@@ -206,6 +224,9 @@ async function runSync(uid, days) {
 
   console.log('sync', JSON.stringify({ desde: from, itens: items.length, contas: report, lidas: rows.length }));
   const novas = rows.length ? await db.insertNew(rows) : 0;
+  let faturadas = 0;
+  try { faturadas = await db.setBills(uid, rows.filter(r => r.bill).map(r => ({ id: r.id, bill: r.bill }))); } catch (e) { console.log('setBills erro:', (e.message || '').slice(0, 120)); }
+  console.log('faturas', JSON.stringify({ comFatura: rows.filter(r => r.bill).length, atualizadas: faturadas }));
   const now = new Date().toISOString();
   const fresh = await db.getSettings(uid); // relê para não apagar algo que o app salvou no meio do caminho
   await db.saveSettings(uid, { ...fresh, ownerName: ownerName || fresh.ownerName || '', owner, cards: { ...(fresh.cards || {}), ...cards }, balances, lastSync: now, lastSyncNew: novas });
