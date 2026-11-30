@@ -218,6 +218,7 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(9,9
 .sw.sm{width:26px;height:26px}
 .cpick .swatches{margin-top:10px;padding:12px;background:var(--s2);border:1px solid var(--line);border-radius:16px}
 .top .imp{margin-left:auto;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border-radius:12px;font-size:15px}
+.mvinv{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-6px 0 14px;padding:6px 6px 6px 14px;border:1px solid var(--line);border-radius:12px;background:var(--s2)}.mvinv .btn{min-height:40px;padding:0 12px}
 .parch{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;margin-top:20px;padding:14px 16px;min-height:56px;border-radius:14px;border:1px solid var(--line);background:var(--s2);color:var(--ink);text-align:left;cursor:pointer;font:inherit}
 .parch>span{display:flex;flex-direction:column;gap:2px}.parch b{font-size:16px}.parch svg{color:var(--mute);flex:none}
 .btn.icon-only{width:44px;min-width:44px;padding:0;justify-content:center}
@@ -365,8 +366,8 @@ function loadDemo(){S.demo=true;S.txs=demoData();S.cards={'Cartão Nubank':{clos
 
 /* ---------- storage: private per-person docs in the artifact db, else this browser ---------- */
 let SB=null,UID=null,MODE='mem',savedTx=new Map(),savedSettings='',saving=Promise.resolve();
-const settingsObj=()=>({budgets:S.budgets,cards:S.demo?(S.srvCards||{}):S.cards,rules:S.rules,balances:S.demo?(S.srvBalances||{}):S.balances,subIgnore:S.subIgnore,subForce:S.subForce,notCard:S.notCard,removedAcc:S.removedAcc,owner:S.owner||null,names:S.names||{},ignored:S.ignored||{},lastSync:S.lastSync||null,v:2});
-const txRow=t=>({user_id:UID,id:t.id,date:t.date,description:t.desc,amount:t.amount,account:t.account,cat:t.cat,inst:t.inst||null,manual:!!t.manual,source:t.source||'app'});
+const settingsObj=()=>({budgets:S.budgets,cards:S.demo?(S.srvCards||{}):S.cards,rules:S.rules,balances:S.demo?(S.srvBalances||{}):S.balances,subIgnore:S.subIgnore,subForce:S.subForce,notCard:S.notCard,removedAcc:S.removedAcc,owner:S.owner||null,names:S.names||{},ignored:S.ignored||{},movedInv:Object.fromEntries(S.txs.filter(t=>t.moved).map(t=>[t.id,t.moved])),lastSync:S.lastSync||null,v:2});
+const txRow=t=>({user_id:UID,id:t.id,date:t.date,description:t.desc,amount:t.amount,account:t.account,cat:t.cat,inst:t.inst||null,manual:!!t.manual,source:t.source||'app',bill:t.bill||null});
 function persist(){saving=saving.then(doPersist).catch(e=>{console.error(e);toast('Não consegui salvar agora. Verifique a internet.')})}
 async function doPersist(){
   if(MODE!=='sb')return;
@@ -388,13 +389,13 @@ async function loadData(){
   if(e1)throw e1;
   const d=(st&&st.data)||{};
   S.srvCards=d.cards||{};S.srvBalances=d.balances||{};
-  S.budgets=d.budgets||{};S.cards=d.cards||{};S.rules=d.rules||{};S.balances=d.balances||{};S.subIgnore=d.subIgnore||{};S.names=d.names||{};S.ignored=d.ignored||{};S.subForce=d.subForce||{};S.notCard=d.notCard||{};S.removedAcc=d.removedAcc||{};S.lastSync=d.lastSync||null;S.budgetsDemo=false;S.owner=(d.ownerName&&TC.ownerFrom(d.ownerName))||d.owner||null;
+  S.budgets=d.budgets||{};S.cards=d.cards||{};S.rules=d.rules||{};S.balances=d.balances||{};S.subIgnore=d.subIgnore||{};S.names=d.names||{};S.ignored=d.ignored||{};S.movedInv=d.movedInv||{};S.subForce=d.subForce||{};S.notCard=d.notCard||{};S.removedAcc=d.removedAcc||{};S.lastSync=d.lastSync||null;S.budgetsDemo=false;S.owner=(d.ownerName&&TC.ownerFrom(d.ownerName))||d.owner||null;
   savedSettings=JSON.stringify(settingsObj());
   const rows=[];
   for(let from=0;;from+=1000){const {data,error}=await SB.from('transactions').select('id,date,description,amount,account,cat,inst,manual,source,bill').eq('user_id',UID).order('date',{ascending:false}).range(from,from+999);if(error)throw error;rows.push(...data);if(data.length<1000)break}
   savedTx=new Map();
   S.txs=rows.map(r=>{const t={id:r.id,date:String(r.date).slice(0,10),desc:r.description,amount:Number(r.amount),account:r.account,cat:r.cat||catOf(r.description,Number(r.amount))};if(r.inst)t.inst=r.inst;if(r.bill)t.bill=r.bill;if(r.manual)t.manual=true;if(r.source)t.source=r.source;savedTx.set(t.id,JSON.stringify(txRow(t)));return t});
-  S.txs=S.txs.filter(t=>!S.ignored[t.id]); // excluídas por você não voltam com a sincronização
+  S.txs=S.txs.filter(t=>!S.ignored[t.id]);for(const t of S.txs)if(S.movedInv[t.id])t.moved=S.movedInv[t.id]; // excluídas por você não voltam com a sincronização
   S.demo=false;
   if(S.txs.length){if(migrate())persist();S.month=CUR}
   else{const b=S.budgets;loadDemo();if(Object.keys(b).length){S.budgets=b;S.budgetsDemo=false}}
@@ -475,7 +476,7 @@ function invKey(date,card,t){
   if(b&&date>=b.date&&k<=bk(b.ym,card))k=shiftYM(bk(b.ym,card),1); // depois da última fatura fechada, só pode ser a aberta
   return k;
 }
-function prepBills(){for(const k in billCut)delete billCut[k];for(const t of S.txs){if(!t.bill)continue;const b=billCut[t.account];if(!b||t.bill>b.ym||(t.bill===b.ym&&t.date>b.date))billCut[t.account]={ym:t.bill,date:t.date}}}
+function prepBills(){for(const k in billCut)delete billCut[k];for(const t of S.txs){if(!t.bill||t.moved)continue;const b=billCut[t.account];if(!b||t.bill>b.ym||(t.bill===b.ym&&t.date>b.date))billCut[t.account]={ym:t.bill,date:t.date}}}
 function invoices(name){
   prepBills();const c=S.cards[name],inv={};
   for(const t of S.txs){if(t.account!==name||EXCL.has(t.cat))continue;const k=invKey(t.date,c,t);inv[k]=(inv[k]||0)-t.amount}
@@ -759,6 +760,7 @@ function txSheet(t){
   sheet(`<div class="shead"><span class="ico lg" style="--c:${CATS[t.cat]||'#6b6e75'}">${icon(t.cat,26)}</span><div><h3 style="margin:0">${esc(dn(t.desc))}</h3><p class="note" style="margin:0">${new Date(t.date+'T12:00').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})}</p></div></div>
   <div class="big ${t.amount>0?'pos':''}" style="font-size:36px;margin:14px 0 4px">${t.amount>0?'+ ':''}${brl(Math.abs(t.amount))}</div>
   <p class="note" style="margin:0 0 14px">${esc(t.account)}${t.inst?` · parcela ${t.inst.n} de ${t.inst.of}`:''}</p>
+  ${S.cards[t.account]&&t.amount<0?(()=>{const c=S.cards[t.account],k=invKey(t.date,c,t);return `<div class="mvinv"><span class="note">Na fatura de <b style="color:var(--ink)">${ymLabel(k)}</b></span><span style="display:flex;gap:6px">${t.moved?`<button class="btn ghost quiet" data-mvinv="${esc(t.id)}" data-dir="0">Voltar pra original</button>`:''}<button class="btn ghost quiet" data-mvinv="${esc(t.id)}" data-dir="-1" aria-label="Fatura anterior">‹</button><button class="btn ghost quiet" data-mvinv="${esc(t.id)}" data-dir="1" aria-label="Próxima fatura">›</button></span></div>`})():''}
   <div class="note" style="margin-bottom:6px">Categoria</div>
   <div class="catgrid" role="radiogroup">${CATN.map(c=>`<button class="catb" role="radio" aria-checked="${c===t.cat}" data-pick="${esc(c)}" style="--c:${CATS[c]}">${icon(c,18)}<span>${esc(c)}</span></button>`).join('')}</div>
   <label class="chk" style="margin-top:14px"><input type="checkbox" id="trule" checked> Usar sempre para “${esc(merchant(t.desc))}”</label>
@@ -1015,7 +1017,7 @@ async function aiCategorize(){
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
-  const el=e.target.closest('[data-plain],[data-rmacc],[data-rmaccok],[data-catsel],[data-catall],[data-catext],[data-inv],[data-invall],[data-yr],[data-pickm],[data-cp],[data-tv],[data-flow],[data-fc],[data-fcmore],[data-parc],[data-unsub],[data-bud],[data-bstep],[data-bset],[data-savebud],[data-rmbud],[data-pick],[data-ccolor],[data-setm],[data-act],[data-tab],[data-tx],[data-close],[data-ask],[data-savetx],[data-deltx],[data-mkcard],[data-uncard]');if(!el)return;
+  const el=e.target.closest('[data-plain],[data-rmacc],[data-rmaccok],[data-catsel],[data-catall],[data-catext],[data-inv],[data-invall],[data-yr],[data-pickm],[data-cp],[data-tv],[data-flow],[data-fc],[data-fcmore],[data-parc],[data-mvinv],[data-unsub],[data-bud],[data-bstep],[data-bset],[data-savebud],[data-rmbud],[data-pick],[data-ccolor],[data-setm],[data-act],[data-tab],[data-tx],[data-close],[data-ask],[data-savetx],[data-deltx],[data-mkcard],[data-uncard]');if(!el)return;
   if(el.dataset.close!==undefined&&e.target!==el&&el.classList.contains('ov'))return;
   const a=el.dataset.act;
   if(el.dataset.plain){const n=el.dataset.plain;S.notCard[n]=1;persist();render();toast('“'+n+'” ficou como conta comum.');return}
@@ -1032,6 +1034,9 @@ document.addEventListener('click',e=>{
   if(el.dataset.cp){const n=el.dataset.cp;S.cpOpen[n]=!S.cpOpen[n];render();return}
   if(el.dataset.tv){S.tv=el.dataset.tv;render();return}
   if(el.dataset.flow){S.flow=el.dataset.flow;render();return}
+  if(el.dataset.mvinv){const t=S.txs.find(x=>x.id===el.dataset.mvinv);if(!t)return;const c=S.cards[t.account],d=+el.dataset.dir;
+    if(d===0){t.bill=t.moved.orig||null;delete t.moved}else{const k=shiftYM(invKey(t.date,c,t),d);if(!t.moved)t.moved={orig:t.bill||null};t.bill=c.due>c.close?k:shiftYM(k,1)}
+    t.manual=true;persist();txSheet(t);render();toast('Fatura de '+ymLabel(invKey(t.date,c,t))+'.');return}
   if(el.dataset.parc!==undefined){const k=el.dataset.parc;S.parcOpen[k]=!S.parcOpen[k];render();return}
   if(el.dataset.fcmore!==undefined){S.fcOpen=!S.fcOpen;render();return}
   if(el.dataset.fc!==undefined){S.fc=S.fc===el.dataset.fc?'':el.dataset.fc;render();return}
