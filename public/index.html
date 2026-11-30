@@ -479,8 +479,10 @@ function invoices(name){
   const series={};
   for(const t of S.txs){if(t.account!==name||!t.inst)continue;const k=normKey(t.desc)+'|'+t.inst.of+'|'+Math.round(t.amount);if(!series[k]||series[k].inst.n<t.inst.n)series[k]=t}
   const open=invKey(TODAY,c);
+  const calc={...inv};
+  if(c.bills)for(const [dy,v] of Object.entries(c.bills)){const k=bk(dy,c);if(k<open&&v>0)inv[k]=v} // fatura fechada: vale o valor oficial do banco
   const fut={},futItems={};const parc=Object.values(series).map(t=>{const base=invKey(t.date,c,t),left=t.inst.of-t.inst.n;for(let i=1;i<=left;i++){const k=shiftYM(base,i);if(k<=open)continue;fut[k]=(fut[k]||0)-t.amount;(futItems[k]||(futItems[k]=[])).push({desc:merchant(t.desc),n:t.inst.n+i,of:t.inst.of,v:-t.amount,cat:t.cat})}return{desc:merchant(t.desc),n:t.inst.n,of:t.inst.of,v:-t.amount,left,end:shiftYM(base,left)}}).filter(p=>p.end>open);
-  return{inv,fut,futItems,parc:parc.sort((a,b)=>b.v*b.left-a.v*a.left),open};
+  return{inv,calc,fut,futItems,parc:parc.sort((a,b)=>b.v*b.left-a.v*a.left),open};
 }
 function budgetState(ym){
   const s=stats(ym);
@@ -711,7 +713,7 @@ function invSheet(name,ym){
   if(fut){rows=(I.futItems[ym]||[]).slice().sort((a,b)=>b.v-a.v);total=I.fut[ym]||0}
   else{rows=S.txs.filter(t=>t.account===name&&!EXCL.has(t.cat)&&invKey(t.date,c,t)===ym).map(t=>({desc:t.desc,date:t.date,n:t.inst&&t.inst.n,of:t.inst&&t.inst.of,v:-t.amount,cat:t.cat,id:t.id}));total=I.inv[ym]||0}
   const nav=`<div class="yr" style="margin-bottom:8px"><button class="ib" data-inv="${esc(name)}|${shiftYM(ym,-1)}" aria-label="Fatura anterior">‹</button><span class="stt ${fut?'w':ym===I.open?'k':''}" style="${!fut&&ym!==I.open?'background:var(--s2);color:var(--mute)':''}">${st}</span><button class="ib" data-inv="${esc(name)}|${shiftYM(ym,1)}" aria-label="Próxima fatura">›</button></div>`;
-  const list=rows.length?rows.map(r=>`<div class="subr"><span class="ico" style="--c:${CATS[r.cat]||'#6b6e75'}">${icon(r.cat)}</span><span><div class="d">${esc(merchant(r.desc))}</div><div class="m">${r.date?new Date(r.date+'T12:00').toLocaleDateString('pt-BR',{day:'numeric',month:'short'}).replace('.',''):'Parcela'}${r.n?` · ${r.n} de ${r.of}`:''}</div></span><span class="num ${r.v<0?'pos':''}"><b>${r.v<0?'+ ':''}${brl(Math.abs(r.v))}</b></span></div>`).join(''):`<p class="empty">${fut?'Nenhuma parcela prevista para este mês.':'Nenhum lançamento nesta fatura.'}</p>`;
+  const list=rows.length?rows.map(r=>`<div class="subr"><span class="ico" style="--c:${CATS[r.cat]||'#6b6e75'}">${icon(r.cat)}</span><span><div class="d">${esc(merchant(r.desc))}</div><div class="m">${r.nd?'Diferença para o valor da fatura':r.date?new Date(r.date+'T12:00').toLocaleDateString('pt-BR',{day:'numeric',month:'short'}).replace('.',''):'Parcela'}${r.n?` · ${r.n} de ${r.of}`:''}</div></span><span class="num ${r.v<0?'pos':''}"><b>${r.v<0?'+ ':''}${brl(Math.abs(r.v))}</b></span></div>`).join(''):`<p class="empty">${fut?'Nenhuma parcela prevista para este mês.':'Nenhum lançamento nesta fatura.'}</p>`;
   sheet(`${nav}<div class="shead"><span class="ico lg" style="--c:${c1}">${icon('Fatura do cartão',26)}</span><div><h3 style="margin:0">Fatura de ${ymLabel(ym)}</h3><p class="note" style="margin:0">${esc(name)} · vence ${due.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})}</p></div></div>
   <div class="big" style="font-size:36px;margin:14px 0 2px">${brl(total)}</div>
   <p class="note" style="margin:0 0 10px">${rows.length} ${fut?(rows.length===1?'parcela já assumida':'parcelas já assumidas'):(rows.length===1?'lançamento':'lançamentos')}${fut?' · compras novas também vão entrar aqui':''}</p>
@@ -725,8 +727,10 @@ function invDetail(name){
   let rows,total;
   if(fut){rows=(I.futItems[ym]||[]).slice().sort((a,b)=>b.v-a.v);total=I.fut[ym]||0}
   else{rows=S.txs.filter(t=>t.account===name&&!EXCL.has(t.cat)&&invKey(t.date,c,t)===ym).map(t=>({desc:t.desc,date:t.date,n:t.inst&&t.inst.n,of:t.inst&&t.inst.of,v:-t.amount,cat:t.cat}));total=I.inv[ym]||0}
-  const offYm=dueYM,off=!fut&&c.bills&&c.bills[offYm];
-  const offNote=off!=null&&off!==undefined&&Math.abs(off-total)>=0.5?` · <span style="color:var(--ink)">valor no banco ${brl(off)}</span>`:(off?' · confere com o banco ✓':'');
+  const off=!fut&&c.bills&&c.bills[dueYM],gap=off?off-(I.calc[ym]||0):0;
+  const offNote=off?' · valor oficial do banco':'';
+  if(off&&gap>=0.5)rows.unshift({desc:'Outros lançamentos (o banco não detalhou)',date:null,v:gap,cat:'Outros',nd:true});
+  if(off&&gap<=-0.5)rows.unshift({desc:'Ajuste do banco (estornos/créditos)',date:null,v:gap,cat:'Outros',nd:true});
   const all=S.invAll[name],shown=all?rows:rows.slice(0,6);
   const list=rows.length?shown.map(r=>`<div class="subr"><span class="ico" style="--c:${CATS[r.cat]||'#6b6e75'}">${icon(r.cat)}</span><span><div class="d">${esc(merchant(r.desc))}</div><div class="m">${r.date?new Date(r.date+'T12:00').toLocaleDateString('pt-BR',{day:'numeric',month:'short'}).replace('.',''):'Parcela'}${r.n?` · ${r.n} de ${r.of}`:''}</div></span><span class="num ${r.v<0?'pos':''}"><b>${r.v<0?'+ ':''}${brl(Math.abs(r.v))}</b></span></div>`).join(''):`<p class="empty" style="padding:16px 0">${fut?'Nenhuma parcela prevista para este mês.':'Nenhum lançamento nesta fatura.'}</p>`;
   return `<div class="invd" style="--cl:${c1}"><div class="invh"><div><b>Fatura de ${ymLabel(ym)}</b><div class="note">${st} · vence ${due.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})}${fut?' · só parcelas já assumidas':''}${fut?'':offNote}</div></div><b class="num invt">${brl(total)}</b></div>
