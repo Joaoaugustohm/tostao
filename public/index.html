@@ -435,7 +435,7 @@ ${S.loginErr?`<p class="err">${esc(S.loginErr)}</p>`:''}<button class="btn pri" 
 let SAMPLE=null;
 // Chat com IA via /api/chat (Groq ou outra API compatível). As ferramentas rodam aqui no app, com os seus dados.
 async function aiCall(input,opts={}){
-  const msgs=typeof input==='string'?[{role:'user',content:input}]:input.map(m=>({role:m.role,content:m.content}));
+  const msgs=typeof input==='string'?[{role:'user',content:input}]:input.map(m=>{const o={role:m.role,content:m.content};if(m.tool_calls)o.tool_calls=m.tool_calls;if(m.tool_call_id)o.tool_call_id=m.tool_call_id;return o});
   const tools=opts.tools||[],defs=tools.map(t=>({name:t.name,description:t.description,inputSchema:t.inputSchema}));
   for(let i=0;i<6;i++){
     const {data:{session}}=await SB.auth.getSession();
@@ -448,7 +448,7 @@ async function aiCall(input,opts={}){
       for(const tc of m.tool_calls){const t=tools.find(x=>x.name===tc.function.name);let out;try{out=t?await t.execute(JSON.parse(tc.function.arguments||'{}')):{erro:'ferramenta desconhecida'}}catch(e){out={erro:String(e&&e.message||e)}}msgs.push({role:'tool',tool_call_id:tc.id,content:JSON.stringify(out).slice(0,12000)})}
       continue;
     }
-    const text=m.content||'';opts.onText&&opts.onText({text});return{text};
+    const text=m.content||'';opts.onText&&opts.onText({text});return{text,msgs};
   }
   return{text:'Não consegui concluir a resposta.'};
 }
@@ -969,6 +969,8 @@ function toolsFor(){
     execute:({mes})=>{const s=stats(mes);return{mes,receitas:s.inc,gastos:s.exp,saldo:r2(s.inc-s.exp),porCategoria:Object.entries(s.cat).sort((a,b)=>b[1]-a[1]).map(([c,v])=>({categoria:c,total:r2(v),orcamento:S.budgets[c]||null})),maioresEstabelecimentos:Object.entries(s.mer).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([k,v])=>({nome:k,total:r2(v)}))}}},
    {name:'buscar_transacoes',description:'Busca transações por texto, categoria, conta e período. Valores negativos são saídas. Devolve soma e até 60 itens.',inputSchema:{type:'object',properties:{texto:{type:'string'},categoria:{type:'string',enum:CATN},conta:{type:'string'},de:{type:'string',description:'AAAA-MM-DD'},ate:{type:'string',description:'AAAA-MM-DD'},limite:{type:'number'}}},
     execute:({texto,categoria,conta,de,ate,limite})=>{const q=(texto||'').toLowerCase();const l=S.txs.filter(t=>(!q||t.desc.toLowerCase().includes(q)||dn(t.desc).toLowerCase().includes(q))&&(!categoria||t.cat===categoria)&&(!conta||t.account.toLowerCase().includes(conta.toLowerCase()))&&(!de||t.date>=de)&&(!ate||t.date<=ate));return{quantidade:l.length,soma:r2(l.reduce((a,t)=>a+t.amount,0)),itens:l.slice(0,Math.min(60,limite||30)).map(fmt)}}},
+   {name:'parcelamentos',description:'Compras parceladas ativas nos cartões: loja, cartão, valor da parcela, parcela atual, total de parcelas, quando começou, quando termina e quanto falta.',inputSchema:{type:'object',properties:{}},
+    execute:()=>Object.keys(S.cards).flatMap(n=>{const c=S.cards[n];return invoices(n).parc.map(p=>{const ser=S.txs.filter(t=>t.account===n&&t.inst&&normKey(t.desc)===normKey(p.desc)&&t.inst.of===p.of).sort((a,b)=>a.date.localeCompare(b.date));return{loja:p.desc,cartao:n,parcela:r2(p.v),atual:p.n,de:p.of,primeiraParcelaEm:ser[0]&&ser[0].date,terminaEm:p.end,faltam:r2(p.v*p.left)}})}).sort((a,b)=>String(a.primeiraParcelaEm).localeCompare(String(b.primeiraParcelaEm)))},
    {name:'faturas_cartao',description:'Faturas dos cartões: fatura aberta, histórico, parcelas futuras e limite.',inputSchema:{type:'object',properties:{}},
     execute:()=>Object.keys(S.cards).map(n=>{const I=invoices(n),c=S.cards[n];return{cartao:n,fechaDia:c.close,venceDia:c.due,limite:c.limit||null,faturaAberta:{mes:I.open,total:r2(I.inv[I.open]||0)},historico:Object.entries(I.inv).sort().slice(-6).map(([k,v])=>({mes:k,total:r2(v)})),parcelasFuturasPorMes:Object.entries(I.fut).sort().map(([k,v])=>({mes:k,total:r2(v)})),compras_parceladas:I.parc.slice(0,15)}})}
   ];
@@ -977,14 +979,18 @@ async function ask(text){
   if(!SAMPLE||S.busy||!text.trim())return;
   S.chat.push({role:'user',content:text.trim()});const msg={role:'assistant',content:''};S.chat.push(msg);S.busy=true;render();
   const months=[...new Set(S.txs.map(t=>t.date.slice(0,7)))].sort();
-  const ctx=`Você é o assistente financeiro pessoal do app Tostão. Responda em português do Brasil, curto e direto (até 6 linhas), com valores em R$ no formato brasileiro. Hoje é ${TODAY}; o mês aberto no app é ${S.month}. Consulte as ferramentas antes de citar qualquer número e nunca invente valores. Dê sugestões práticas quando fizer sentido, sem recomendar investimentos específicos.
+  const ctx=`Você é o assistente financeiro pessoal do app Tostão. Responda em português do Brasil, curto e direto (até 6 linhas), com valores em R$ no formato brasileiro. Hoje é ${TODAY}; o mês aberto no app é ${S.month}. Consulte as ferramentas antes de citar qualquer número e nunca invente valores. Perguntas curtas de seguimento ("qual conta é essa?", "e no mês passado?") se referem à sua resposta anterior: use o histórico da conversa e os dados já consultados. Sempre diga a conta/cartão quando citar um lançamento. "Parcelamento" = compra parcelada no cartão (use a ferramenta parcelamentos); empréstimo é outra coisa. Dê sugestões práticas quando fizer sentido, sem recomendar investimentos específicos.
 Contas: ${[...new Set(S.txs.map(t=>t.account))].join(', ')||'nenhuma'}. Cartões: ${Object.keys(S.cards).join(', ')||'nenhum'}. Meses com dados: ${months[0]||'-'} a ${months[months.length-1]||'-'}. Orçamentos: ${JSON.stringify(S.budgets)}.${S.demo?' (Os dados atuais são de exemplo.)':''}`;
-  const hist=S.chat.slice(0,-1).slice(-10).map(m=>({role:m.role,content:m.content||'…'}));
-  hist[hist.length-1]={role:'user',content:ctx+'\n\nPergunta: '+hist[hist.length-1].content};
-  if(hist[0].role!=='user')hist.shift();
+  // memória: a conversa inteira, com os dados que a IA já consultou (sem o contexto antigo repetido)
+  let prev=(S.chatMsgs||[]).slice();
+  const starts=prev.map((m,i)=>m.role==='user'?i:-1).filter(i=>i>=0);
+  if(starts.length>5)prev=prev.slice(starts[starts.length-5]);
+  prev=prev.map(m=>m.role==='tool'?{...m,content:String(m.content).slice(0,4000)}:m);
+  const hist=[...prev,{role:'user',content:ctx+'\n\nPergunta: '+text.trim()}];
   try{
     const res=await SAMPLE(hist,{tools:toolsFor(),cache:false,onText:({text})=>{msg.content=text;const c=document.getElementById('chat');if(c&&S.tab==='chat'){c.lastElementChild.innerHTML=md(text);c.lastElementChild.scrollIntoView({block:'end'})}}});
     msg.content=res.text||msg.content||'Sem resposta.';
+    if(res.msgs){const ms=res.msgs.slice();ms[prev.length]={role:'user',content:text.trim()};S.chatMsgs=ms}
   }catch(e){msg.content=e&&e.code==='rate_limited'?'Muitas perguntas seguidas. Tente de novo em instantes.':e&&e.code==='not_granted'?'O chat precisa da sua permissão para usar o Claude.':'Não consegui responder agora.'+(e&&e.text?'\n\n'+e.text:'')}
   S.busy=false;render();
 }
@@ -1068,7 +1074,7 @@ document.addEventListener('click',e=>{
   if(a==='aicat')return aiCategorize();
   if(a==='ainames')return aiNames(el);
   if(a==='aiorg')return (async()=>{el.disabled=true;el.lastChild.textContent='Organizando…';await aiNames(null);if(S.txs.some(t=>t.cat==='Outros'))await aiCategorize();render()})();
-  if(a==='clearchat'){S.chat=[];render();return}
+  if(a==='clearchat'){S.chat=[];S.chatMsgs=[];render();return}
   if(a==='saveadd'){const desc=document.getElementById('ndesc').value.trim()||'Lançamento',v=Math.abs(num(document.getElementById('nval').value));
     if(!v){toast('Informe o valor.');return}
     if(S.demo){S.txs=[];S.cards={};S.balances={};S.demo=false;if(S.budgetsDemo){S.budgets={};S.budgetsDemo=false}}
