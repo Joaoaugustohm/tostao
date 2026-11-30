@@ -45,6 +45,7 @@ module.exports = async (req, res) => {
     const base = (process.env.AI_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/$/, '');
     const model = (process.env.AI_MODEL || 'openai/gpt-oss-120b').trim();
     const payload = { model, temperature: 0.3, messages: [{ role: 'system', content: SYSTEM }, ...cleanMessages(body.messages)] };
+    if (/gpt-oss/.test(model)) { payload.reasoning_effort = 'high'; } // pensa mais antes de responder
     if (tools.length) { payload.tools = tools; payload.tool_choice = 'auto'; }
 
     const r = await fetch(`${base}/chat/completions`, {
