@@ -365,7 +365,7 @@ function loadDemo(){S.demo=true;S.txs=demoData();S.cards={'Cartão Nubank':{clos
 
 /* ---------- storage: private per-person docs in the artifact db, else this browser ---------- */
 let SB=null,UID=null,MODE='mem',savedTx=new Map(),savedSettings='',saving=Promise.resolve();
-const settingsObj=()=>({budgets:S.budgets,cards:S.demo?(S.srvCards||{}):S.cards,rules:S.rules,balances:S.demo?(S.srvBalances||{}):S.balances,subIgnore:S.subIgnore,subForce:S.subForce,notCard:S.notCard,removedAcc:S.removedAcc,owner:S.owner||null,names:S.names||{},lastSync:S.lastSync||null,v:2});
+const settingsObj=()=>({budgets:S.budgets,cards:S.demo?(S.srvCards||{}):S.cards,rules:S.rules,balances:S.demo?(S.srvBalances||{}):S.balances,subIgnore:S.subIgnore,subForce:S.subForce,notCard:S.notCard,removedAcc:S.removedAcc,owner:S.owner||null,names:S.names||{},ignored:S.ignored||{},lastSync:S.lastSync||null,v:2});
 const txRow=t=>({user_id:UID,id:t.id,date:t.date,description:t.desc,amount:t.amount,account:t.account,cat:t.cat,inst:t.inst||null,manual:!!t.manual,source:t.source||'app'});
 function persist(){saving=saving.then(doPersist).catch(e=>{console.error(e);toast('Não consegui salvar agora. Verifique a internet.')})}
 async function doPersist(){
@@ -388,12 +388,13 @@ async function loadData(){
   if(e1)throw e1;
   const d=(st&&st.data)||{};
   S.srvCards=d.cards||{};S.srvBalances=d.balances||{};
-  S.budgets=d.budgets||{};S.cards=d.cards||{};S.rules=d.rules||{};S.balances=d.balances||{};S.subIgnore=d.subIgnore||{};S.names=d.names||{};S.subForce=d.subForce||{};S.notCard=d.notCard||{};S.removedAcc=d.removedAcc||{};S.lastSync=d.lastSync||null;S.budgetsDemo=false;S.owner=(d.ownerName&&TC.ownerFrom(d.ownerName))||d.owner||null;
+  S.budgets=d.budgets||{};S.cards=d.cards||{};S.rules=d.rules||{};S.balances=d.balances||{};S.subIgnore=d.subIgnore||{};S.names=d.names||{};S.ignored=d.ignored||{};S.subForce=d.subForce||{};S.notCard=d.notCard||{};S.removedAcc=d.removedAcc||{};S.lastSync=d.lastSync||null;S.budgetsDemo=false;S.owner=(d.ownerName&&TC.ownerFrom(d.ownerName))||d.owner||null;
   savedSettings=JSON.stringify(settingsObj());
   const rows=[];
   for(let from=0;;from+=1000){const {data,error}=await SB.from('transactions').select('id,date,description,amount,account,cat,inst,manual,source,bill').eq('user_id',UID).order('date',{ascending:false}).range(from,from+999);if(error)throw error;rows.push(...data);if(data.length<1000)break}
   savedTx=new Map();
   S.txs=rows.map(r=>{const t={id:r.id,date:String(r.date).slice(0,10),desc:r.description,amount:Number(r.amount),account:r.account,cat:r.cat||catOf(r.description,Number(r.amount))};if(r.inst)t.inst=r.inst;if(r.bill)t.bill=r.bill;if(r.manual)t.manual=true;if(r.source)t.source=r.source;savedTx.set(t.id,JSON.stringify(txRow(t)));return t});
+  S.txs=S.txs.filter(t=>!S.ignored[t.id]); // excluídas por você não voltam com a sincronização
   S.demo=false;
   if(S.txs.length){if(migrate())persist();S.month=CUR}
   else{const b=S.budgets;loadDemo();if(Object.keys(b).length){S.budgets=b;S.budgetsDemo=false}}
@@ -1050,7 +1051,7 @@ document.addEventListener('click',e=>{
   if(el.dataset.savetx){const t=S.txs.find(x=>x.id===el.dataset.savetx);if(!t)return;const pk=layer.querySelector('.catb[aria-checked=true]');const c=pk?pk.dataset.pick:t.cat;t.cat=c;t.manual=true;const sb=document.getElementById('tsub');if(sb){const k=normKey(t.desc),was=subKeys().has(k);if(sb.checked&&!was){S.subForce[k]=1;delete S.subIgnore[k]}else if(!sb.checked&&was){S.subIgnore[k]=1;delete S.subForce[k]}}
     if(document.getElementById('trule').checked){const k=normKey(t.desc);S.rules[k]=c;for(const x of S.txs)if(!x.manual&&normKey(x.desc)===k)x.cat=c}
     closeSheet();persist();render();return}
-  if(el.dataset.deltx){S.txs=S.txs.filter(x=>x.id!==el.dataset.deltx);closeSheet();persist();render();toast('Transação excluída.');return}
+  if(el.dataset.deltx){const id=el.dataset.deltx;if(/^p/.test(id))(S.ignored||(S.ignored={}))[id]=1;S.txs=S.txs.filter(x=>x.id!==id);closeSheet();persist();render();toast('Transação excluída.');return}
   if(el.dataset.mkcard){const n=el.dataset.mkcard;S.cards[n]=newCard(n);delete S.notCard[n];persist();render();toast('“'+n+'” agora é cartão.');return}
   if(el.dataset.uncard){const n=el.dataset.uncard;delete S.cards[n];S.notCard[n]=1;persist();render();toast('“'+n+'” virou conta comum.');return}
   if(a==='prev'||a==='next'){S.month=shiftYM(S.month,a==='prev'?-1:1);render();return}

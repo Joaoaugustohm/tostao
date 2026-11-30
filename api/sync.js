@@ -236,7 +236,9 @@ async function runSync(uid, days) {
   }));
 
   console.log('sync', JSON.stringify({ desde: from, itens: items.length, contas: report, lidas: rows.length }));
-  const novas = rows.length ? await db.insertNew(rows) : 0;
+  const ign = settings.ignored || {};
+  const keep = rows.filter(r => !ign[r.id]);
+  const novas = keep.length ? await db.insertNew(keep) : 0;
   if (fxRows.length) { try { console.log('fx corrigidas', await db.fixAmounts(uid, fxRows)); } catch (e) { console.log('fixAmounts erro:', (e.message || '').slice(0, 120)); } }
   let faturadas = 0;
   try { faturadas = await db.setBills(uid, rows.filter(r => r.bill).map(r => ({ id: r.id, bill: r.bill }))); } catch (e) { console.log('setBills erro:', (e.message || '').slice(0, 120)); }
