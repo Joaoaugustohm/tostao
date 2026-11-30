@@ -54,6 +54,10 @@ function sb() {
       });
     },
     // Insere só transações novas; as que já existem (inclusive as que você editou) ficam como estão.
+    async fixAmounts(uid, list) {
+      const out = await j(`${url}/rest/v1/rpc/fix_amounts`, { method: 'POST', headers: h, body: JSON.stringify({ p_uid: uid, p: list }) });
+      return Number(out) || 0;
+    },
     async setBills(uid, list) {
       let n = 0;
       for (let i = 0; i < list.length; i += 1000) {
@@ -149,6 +153,7 @@ async function runSync(uid, days) {
   const balances = { ...(settings.balances || {}) };
   const rows = [];
   const billYm = {};
+  const fxRows = [];
   const report = [];
 
   if (!ownerName) {
@@ -196,7 +201,10 @@ async function runSync(uid, days) {
         const path = next.startsWith('http') ? (() => { const u = new URL(next); return u.pathname + u.search; })() : `/v2/transactions${next.startsWith('?') ? next : '?' + next}`;
         const r = await P(key, path);
         for (const t of r.results || []) {
-          let amt = Math.abs(Number(t.amount) || 0);
+          // compra em moeda estrangeira: "amount" vem em dólar etc.; o valor em reais é amountInAccountCurrency
+          const fx = t.amountInAccountCurrency != null && t.currencyCode && t.currencyCode !== 'BRL';
+          if (fx) console.log('fx', JSON.stringify({ d: (t.description || '').slice(0, 30), amount: t.amount, cur: t.currencyCode, brl: t.amountInAccountCurrency }));
+          let amt = Math.abs(Number(fx ? t.amountInAccountCurrency : t.amount) || 0);
           if (t.type === 'DEBIT') amt = -amt;
           amt = Math.round(amt * 100) / 100;
           const rawDesc = (t.merchant && t.merchant.name) || t.description || 'Sem descrição';
@@ -218,6 +226,7 @@ async function runSync(uid, days) {
             source: 'pluggy',
             bill: (meta.billId && billYm[meta.billId]) || null,
           });
+          if (fx) fxRows.push({ id: rows[rows.length - 1].id, amount: amt });
           n++;
         }
         next = r.next || null;
@@ -228,6 +237,7 @@ async function runSync(uid, days) {
 
   console.log('sync', JSON.stringify({ desde: from, itens: items.length, contas: report, lidas: rows.length }));
   const novas = rows.length ? await db.insertNew(rows) : 0;
+  if (fxRows.length) { try { console.log('fx corrigidas', await db.fixAmounts(uid, fxRows)); } catch (e) { console.log('fixAmounts erro:', (e.message || '').slice(0, 120)); } }
   let faturadas = 0;
   try { faturadas = await db.setBills(uid, rows.filter(r => r.bill).map(r => ({ id: r.id, bill: r.bill }))); } catch (e) { console.log('setBills erro:', (e.message || '').slice(0, 120)); }
   console.log('faturas', JSON.stringify({ comFatura: rows.filter(r => r.bill).length, atualizadas: faturadas }));
