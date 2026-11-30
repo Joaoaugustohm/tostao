@@ -301,6 +301,7 @@ const CUR=TODAY.slice(0,7);
 const shiftYM=(ym,k)=>{const [y,m]=ym.split('-').map(Number);const d=new Date(y,m-1+k,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
 const ymLabel=(ym,short)=>{const [y,m]=ym.split('-').map(Number);const n=MES[m-1];return short?n.slice(0,3):n+' '+y};
 const hash=s=>{let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h.toString(36)};
+const bankOf=a=>String(a).replace(/\s+(conta|cart[aã]o)(\s*\d+)?$/i,'').trim()||a; // "XP conta 2", "XP cartão" -> "XP"
 const dn=d=>(S.names&&S.names[d])||TC.prettyName(d);
 const merchant=d=>{const k=dn(d);return k.length>32?k.slice(0,32)+'…':k};
 
@@ -650,19 +651,19 @@ function vTransacoes(){
   const seg=`<div class="seg" role="tablist"><button role="tab" aria-selected="${S.tv!=='subs'}" data-tv="extrato">Extrato</button><button role="tab" aria-selected="${S.tv==='subs'}" data-tv="subs">Assinaturas e fixos</button></div>`;
   if(S.tv==='subs')return `<section class="hero" style="padding-bottom:4px"><div class="hrow sp"><h2 style="font-size:24px">Transações</h2>${S.tv==='subs'?'':mchip()}</div></section>${seg}${vSubs()}`;
   const q=S.q.toLowerCase(),sk=subKeys();
-  const base=S.txs.filter(t=>!hiddenTx(t)&&t.date.slice(0,7)===S.month&&(!S.fa||t.account===S.fa)&&(!q||t.desc.toLowerCase().includes(q)||dn(t.desc).toLowerCase().includes(q))&&(S.flow==='all'||(S.flow==='in'?t.amount>0:t.amount<0)));
+  const base=S.txs.filter(t=>!hiddenTx(t)&&t.date.slice(0,7)===S.month&&(!S.fa||bankOf(t.account)===S.fa)&&(!q||t.desc.toLowerCase().includes(q)||dn(t.desc).toLowerCase().includes(q))&&(S.flow==='all'||(S.flow==='in'?t.amount>0:t.amount<0)));
   const list=base.filter(t=>!S.fc||t.cat===S.fc);
   // mesma regra do resumo: ignora faturas/entre contas/investimentos; estorno de compra abate das saídas
   let inc=0,out=0;for(const t of list){if(EXCL.has(t.cat))continue;if(t.amount>0&&(t.cat==='Receitas'||t.cat==='Transferências'))inc+=t.amount;else out-=t.amount}out=Math.max(0,out);
   const cc={};for(const t of base)cc[t.cat]=(cc[t.cat]||0)+1;
-  const accs=[...new Set(S.txs.map(t=>t.account))].sort();
+  const accs=[...new Set(S.txs.map(t=>bankOf(t.account)))].sort();
   const outros=S.txs.filter(t=>t.cat==='Outros'&&!hiddenTx(t)).length;
   let h=`<section class="hero" style="padding-bottom:4px"><div class="hrow sp"><h2 style="font-size:24px">Transações</h2>${S.tv==='subs'?'':mchip()}</div></section>${seg}
   <div class="kpis two"><div class="kpi"><small>Entradas</small><b class="pos">${brl(inc)}</b></div><div class="kpi"><small>Saídas</small><b>${brl(out)}</b></div></div>
   <div class="srch"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" type="search" placeholder="Buscar em ${ymLabel(S.month,1)}" value="${esc(S.q)}" aria-label="Buscar"></div>
   <div class="frow">
     <div class="seg sm"><button aria-pressed="${S.flow==='all'}" data-flow="all">Tudo</button><button aria-pressed="${S.flow==='out'}" data-flow="out">Saídas</button><button aria-pressed="${S.flow==='in'}" data-flow="in">Entradas</button></div>
-    <select id="fa" aria-label="Conta"><option value="">Todas as contas</option>${accs.map(a=>`<option ${a===S.fa?'selected':''} value="${esc(a)}">${esc(a)}</option>`).join('')}</select>
+    <select id="fa" aria-label="Conta"><option value="">Todos os bancos</option>${accs.map(a=>`<option ${a===S.fa?'selected':''} value="${esc(a)}">${esc(a)}</option>`).join('')}</select>
   </div>
   <div class="chiprow${S.fcOpen?' open':''}"><button class="cchip" aria-pressed="${!S.fc}" data-fc="">Todas <span>${base.length}</span></button>${Object.entries(cc).sort((a,b)=>b[1]-a[1]).map(([c,n],i)=>`<button class="cchip${i>=5&&S.fc!==c?' x':''}" style="--c:${CATS[c]}" aria-pressed="${S.fc===c}" data-fc="${esc(c)}">${icon(c,15)}${esc(c)} <span>${n}</span></button>`).join('')}${Object.keys(cc).length>5?`<button class="cchip more" data-fcmore>${S.fcOpen?'Menos':'+'+(Object.keys(cc).length-5-(S.fc&&Object.entries(cc).sort((a,b)=>b[1]-a[1]).findIndex(([c])=>c===S.fc)>=5?1:0))}</button>`:''}</div>
   <div class="acts txa" style="margin:4px 0 2px"><button class="btn" data-act="addtx">+ Lançar gasto</button><button class="btn ghost quiet" data-act="sync" title="Última sincronização: ${ago(S.lastSync)}"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/></svg><span class="lbl">Bancos · </span>${ago(S.lastSync)}</button><button class="btn ghost quiet" data-act="import" title="Importar extrato" aria-label="Importar extrato"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="lbl">Importar extrato</span></button>${SAMPLE&&outros?`<button class="btn ghost quiet" data-act="aicat" aria-label="Organizar Outros com IA" title="${outros} em Outros no total"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></svg><span class="lbl">Organizar “Outros”</span></button>`:''}${SAMPLE?`<button class="btn ghost quiet icon-only" data-act="ainames" title="Arrumar nomes com IA" aria-label="Arrumar nomes com IA"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></svg></button>`:''}</div>`;
@@ -1028,7 +1029,7 @@ document.addEventListener('click',e=>{
   const a=el.dataset.act;
   if(el.dataset.plain){const n=el.dataset.plain;S.notCard[n]=1;persist();render();toast('“'+n+'” ficou como conta comum.');return}
   if(el.dataset.rmacc){const n=el.dataset.rmacc,k=S.txs.filter(t=>t.account===n).length;sheet(`<h3>Remover “${esc(n)}”?</h3><p>Isso apaga a conta e ${k} ${k===1?'transação':'transações'} dela. Não dá para desfazer. Se ela vier dos bancos conectados, não volta mais na sincronização.</p><div class="acts"><button class="btn pri" data-rmaccok="${esc(n)}" style="background:var(--red);border-color:var(--red);color:#fff">Remover</button><button class="btn ghost" data-close="1">Cancelar</button></div>`);return}
-  if(el.dataset.rmaccok){const n=el.dataset.rmaccok;S.txs=S.txs.filter(t=>t.account!==n);delete S.cards[n];delete S.balances[n];delete S.notCard[n];if(S.fa===n)S.fa='';S.removedAcc[n]=1;closeSheet();persist();render();toast('“'+n+'” removida.');return}
+  if(el.dataset.rmaccok){const n=el.dataset.rmaccok;S.txs=S.txs.filter(t=>t.account!==n);delete S.cards[n];delete S.balances[n];delete S.notCard[n];if(S.fa===bankOf(n))S.fa='';S.removedAcc[n]=1;closeSheet();persist();render();toast('“'+n+'” removida.');return}
   if(el.dataset.catsel){S.catSel=S.catSel===el.dataset.catsel?'':el.dataset.catsel;S.catAll=false;render();return}
   if(el.dataset.catall){S.catAll=!S.catAll;render();return}
   if(el.dataset.catext){S.fc=el.dataset.catext;S.month=CUR;S.tv='extrato';S.catSel='';go('transacoes');return}
