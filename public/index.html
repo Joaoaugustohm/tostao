@@ -429,7 +429,10 @@ async function syncNow(btn){
     const r=await fetch('/api/sync',{method:'POST',headers:{Authorization:'Bearer '+session.access_token}});
     const j=await r.json().catch(()=>({}));
     if(!r.ok)throw new Error(j.error||('Erro '+r.status));
-    await saving;await loadData();toast(`${j.novas||0} novas transações dos bancos.`);
+    const before=new Set(S.txs.map(t=>t.id));
+    await saving;await loadData();
+    const fresh=S.txs.filter(t=>!before.has(t.id)),vis=fresh.filter(t=>!hiddenTx(t)).length,hid=fresh.length-vis;
+    toast(!fresh.length?'Nada novo nos bancos.':vis?`${vis} ${vis>1?'novas transações':'nova transação'}${hid?` (+${hid} ${hid>1?'rendimentos/reservas ocultos':'rendimento/reserva oculto'})`:''}.`:`Só ${hid>1?hid+' rendimentos/reservas':'1 rendimento/reserva'}, que não aparece${hid>1?'m':''} no extrato.`);
   }catch(e){toast('Falha ao sincronizar: '+e.message);render()}
 }
 const ago=iso=>{if(!iso)return'nunca';const m=Math.round((Date.now()-new Date(iso))/6e4);if(m<2)return'agora';if(m<60)return`há ${m} min`;const h=Math.round(m/60);if(h<24)return`há ${h} h`;return`há ${Math.round(h/24)} dias`};
