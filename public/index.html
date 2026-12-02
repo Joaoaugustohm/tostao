@@ -468,7 +468,7 @@ aiCall.json=async(input,opts={})=>{let r;for(let i=0;;i++){try{r=await aiCall(in
 /* ---------- numbers ---------- */
 function stats(ym){
   let inc=0,exp=0;const cat={},mer={};
-  for(const t of S.txs){
+  for(const t of S.showParc?S.txs.concat(projTxs()):S.txs){
     if(t.date.slice(0,7)!==ym||EXCL.has(t.cat)||skipParc(t))continue;
     if(t.amount>0&&(t.cat==='Receitas'||t.cat==='Transferências')){inc+=t.amount;continue}
     const v=-t.amount;exp+=v;cat[t.cat]=(cat[t.cat]||0)+v;
@@ -521,12 +521,19 @@ const CARDP={roxo:['Roxo','#a64bf4','#3b0a57'],azul:['Azul','#3b7bff','#0c2259']
 const CDEF=['preto','roxo','azul','laranja','verde'];
 const cardColor=n=>{const c=S.cards[n]||{};const k=CARDP[c.color]?c.color:CDEF[Math.max(0,Object.keys(S.cards).indexOf(n))%CDEF.length];return CARDP[k].slice(1).concat(k)};
 const kfmt=v=>v>=1000?'R$ '+(v/1000).toLocaleString('pt-BR',{maximumFractionDigits:v>=10000?0:1})+' mil':'R$ '+Math.round(v);
+function projTxs(){ // parcelas da fatura aberta que o banco ainda não lançou, datadas na virada do cartão
+  const out=[];
+  for(const n of Object.keys(S.cards)){const c=S.cards[n];if(!c||!c.close)continue;const I=invoices(n),pk=shiftYM(I.open,-1);
+    const d=ymd(+pk.slice(0,4),+pk.slice(5)-1,Math.min(c.close,daysIn(+pk.slice(0,4),+pk.slice(5)-1)));
+    I.openProj.forEach((x,i)=>out.push({id:'proj:'+n+':'+i,date:d,desc:x.desc,amount:-x.v,account:n,cat:x.cat||'Compras',inst:{n:x.n,of:x.of},proj:true}))}
+  return out;
+}
 const laterParc=t=>t.inst&&t.inst.n>=2&&t.amount<0; // parcela de compra antiga (2ª em diante)
 const skipParc=t=>!S.showParc&&laterParc(t);
 const counted=t=>!skipParc(t)&&!EXCL.has(t.cat)&&!(t.amount>0&&(t.cat==='Receitas'||t.cat==='Transferências'));
 function cumul(ym){
   const [y,m]=ym.split('-').map(Number),n=daysIn(y,m-1),a=Array(n).fill(0);
-  for(const t of S.txs)if(t.date.slice(0,7)===ym&&counted(t))a[+t.date.slice(8,10)-1]+=-t.amount;
+  for(const t of S.showParc?S.txs.concat(projTxs()):S.txs)if(t.date.slice(0,7)===ym&&counted(t))a[+t.date.slice(8,10)-1]+=-t.amount;
   for(let i=1;i<n;i++)a[i]+=a[i-1];
   return ym===CUR?a.slice(0,now.getDate()):a;
 }
@@ -540,7 +547,7 @@ function donut(list,total){
 }
 function catDetail(ym){
   const c=S.catSel;if(!c)return'';
-  const rows=S.txs.filter(t=>t.date.slice(0,7)===ym&&t.cat===c&&counted(t)).sort((a,b)=>a.amount-b.amount);
+  const rows=(S.showParc?S.txs.concat(projTxs()):S.txs).filter(t=>t.date.slice(0,7)===ym&&t.cat===c&&counted(t)).sort((a,b)=>a.amount-b.amount);
   if(!rows.length)return'';
   const all=S.catAll,shown=all?rows:rows.slice(0,6),tot=rows.reduce((a,t)=>a-t.amount,0);
   return `<div class="invd" style="--cl:${CATS[c]||'#6b6e75'}"><div class="invh"><div><b>${esc(c)} em ${ymLabel(ym).split(' ')[0]}</b><div class="note">${rows.length} ${rows.length===1?'lançamento':'lançamentos'}</div></div><b class="num invt">${brl(tot)}</b></div>
@@ -669,8 +676,9 @@ function vTransacoes(){
   const seg=`<div class="seg" role="tablist"><button role="tab" aria-selected="${S.tv!=='subs'}" data-tv="extrato">Extrato</button><button role="tab" aria-selected="${S.tv==='subs'}" data-tv="subs">Assinaturas e fixos</button></div>`;
   if(S.tv==='subs')return `<section class="hero" style="padding-bottom:4px"><div class="hrow sp"><h2 style="font-size:24px">Transações</h2>${S.tv==='subs'?'':mchip()}</div></section>${seg}${vSubs()}`;
   const q=S.q.toLowerCase(),sk=subKeys();
-  const parcM=S.txs.filter(t=>!hiddenTx(t)&&t.date.slice(0,7)===S.month&&laterParc(t)&&(!S.fa||bankOf(t.account)===S.fa)),parcV=parcM.reduce((a,t)=>a-t.amount,0);
-  const base=S.txs.filter(t=>!hiddenTx(t)&&!skipParc(t)&&t.date.slice(0,7)===S.month&&(!S.fa||bankOf(t.account)===S.fa)&&(!q||t.desc.toLowerCase().includes(q)||dn(t.desc).toLowerCase().includes(q))&&(S.flow==='all'||(S.flow==='in'?t.amount>0:t.amount<0)));
+  const PJ=projTxs();
+  const parcM=S.txs.concat(PJ).filter(t=>!hiddenTx(t)&&t.date.slice(0,7)===S.month&&laterParc(t)&&(!S.fa||bankOf(t.account)===S.fa)),parcV=parcM.reduce((a,t)=>a-t.amount,0);
+  const base=(S.showParc?S.txs.concat(PJ):S.txs).filter(t=>!hiddenTx(t)&&!skipParc(t)&&t.date.slice(0,7)===S.month&&(!S.fa||bankOf(t.account)===S.fa)&&(!q||t.desc.toLowerCase().includes(q)||dn(t.desc).toLowerCase().includes(q))&&(S.flow==='all'||(S.flow==='in'?t.amount>0:t.amount<0)));
   const list=base.filter(t=>!S.fc||t.cat===S.fc);
   // mesma regra do resumo: ignora faturas/entre contas/investimentos; estorno de compra abate das saídas
   let inc=0,out=0;for(const t of list){if(EXCL.has(t.cat))continue;if(t.amount>0&&(t.cat==='Receitas'||t.cat==='Transferências'))inc+=t.amount;else out-=t.amount}out=Math.max(0,out);
@@ -695,7 +703,7 @@ function vTransacoes(){
     h+=`<div class="day"><span>${relDay(d)}</span><span class="num">${brl(tot)}</span></div>`;
     for(const t of arr){
       const sub=sk.has(normKey(t.desc));
-      h+=`<button class="tx" data-tx="${esc(t.id)}"><span class="ico" style="--c:${CATS[t.cat]||'#6b6e75'}">${icon(t.cat)}</span><span><div class="d">${esc(dn(t.desc))}</div><div class="m">${esc(t.cat)} · ${esc(t.account)}</div>${t.inst||sub?`<div class="tags">${t.inst?`<span class="tag">${t.inst.n}/${t.inst.of}</span>`:''}${sub?'<span class="tag sub">Assinatura</span>':''}</div>`:''}</span><span class="num amt ${t.amount>0?'pos':''}">${t.amount>0?'+ ':''}${brl(Math.abs(t.amount))}</span></button>`;
+      h+=`<button class="tx" data-tx="${esc(t.id)}"><span class="ico" style="--c:${CATS[t.cat]||'#6b6e75'}">${icon(t.cat)}</span><span><div class="d">${esc(dn(t.desc))}</div><div class="m">${esc(t.cat)} · ${esc(t.account)}</div>${t.inst||sub?`<div class="tags">${t.inst?`<span class="tag">${t.inst.n}/${t.inst.of}</span>`:''}${t.proj?'<span class="tag">Prevista</span>':''}${sub?'<span class="tag sub">Assinatura</span>':''}</div>`:''}</span><span class="num amt ${t.amount>0?'pos':''}">${t.amount>0?'+ ':''}${brl(Math.abs(t.amount))}</span></button>`;
     }
   }
   return h+'</section>';
