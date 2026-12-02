@@ -222,6 +222,10 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(9,9
 .skel{display:flex;flex-direction:column;gap:14px;padding-top:8px}.sk{height:64px;border-radius:16px;background:linear-gradient(90deg,var(--s2) 0%,var(--s3,#202024) 50%,var(--s2) 100%);background-size:200% 100%;animation:skel 1.2s ease-in-out infinite}
 .sk.h{height:28px;width:40%}.sk.big{height:180px}.sk-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 @keyframes skel{from{background-position:100% 0}to{background-position:-100% 0}}@media (prefers-reduced-motion:reduce){.sk{animation:none}}
+.parct{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;margin:10px 0 4px;padding:12px 14px;min-height:56px;border-radius:14px;border:1px solid var(--line);background:var(--s2);color:var(--ink);text-align:left;cursor:pointer;font:inherit}
+.parct>span:first-child{display:flex;flex-direction:column;gap:2px}.parct b{font-size:15px}
+.parct .sw{flex:none;width:44px;height:26px;border-radius:99px;background:var(--line);position:relative;transition:background .2s}.parct .sw i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s}
+.parct[aria-pressed=true] .sw{background:var(--pos)}.parct[aria-pressed=true] .sw i{transform:translateX(18px)}
 .parch{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;margin-top:20px;padding:14px 16px;min-height:56px;border-radius:14px;border:1px solid var(--line);background:var(--s2);color:var(--ink);text-align:left;cursor:pointer;font:inherit}
 .parch>span{display:flex;flex-direction:column;gap:2px}.parch b{font-size:16px}.parch svg{color:var(--mute);flex:none}
 .btn.icon-only{width:44px;min-width:44px;padding:0;justify-content:center}
@@ -465,7 +469,7 @@ aiCall.json=async(input,opts={})=>{let r;for(let i=0;;i++){try{r=await aiCall(in
 function stats(ym){
   let inc=0,exp=0;const cat={},mer={};
   for(const t of S.txs){
-    if(t.date.slice(0,7)!==ym||EXCL.has(t.cat))continue;
+    if(t.date.slice(0,7)!==ym||EXCL.has(t.cat)||skipParc(t))continue;
     if(t.amount>0&&(t.cat==='Receitas'||t.cat==='Transferências')){inc+=t.amount;continue}
     const v=-t.amount;exp+=v;cat[t.cat]=(cat[t.cat]||0)+v;
     if(v>0){const k=merchant(t.desc);mer[k]=(mer[k]||0)+v}
@@ -511,7 +515,9 @@ const CARDP={roxo:['Roxo','#a64bf4','#3b0a57'],azul:['Azul','#3b7bff','#0c2259']
 const CDEF=['preto','roxo','azul','laranja','verde'];
 const cardColor=n=>{const c=S.cards[n]||{};const k=CARDP[c.color]?c.color:CDEF[Math.max(0,Object.keys(S.cards).indexOf(n))%CDEF.length];return CARDP[k].slice(1).concat(k)};
 const kfmt=v=>v>=1000?'R$ '+(v/1000).toLocaleString('pt-BR',{maximumFractionDigits:v>=10000?0:1})+' mil':'R$ '+Math.round(v);
-const counted=t=>!EXCL.has(t.cat)&&!(t.amount>0&&(t.cat==='Receitas'||t.cat==='Transferências'));
+const laterParc=t=>t.inst&&t.inst.n>=2&&t.amount<0; // parcela de compra antiga (2ª em diante)
+const skipParc=t=>!S.showParc&&laterParc(t);
+const counted=t=>!skipParc(t)&&!EXCL.has(t.cat)&&!(t.amount>0&&(t.cat==='Receitas'||t.cat==='Transferências'));
 function cumul(ym){
   const [y,m]=ym.split('-').map(Number),n=daysIn(y,m-1),a=Array(n).fill(0);
   for(const t of S.txs)if(t.date.slice(0,7)===ym&&counted(t))a[+t.date.slice(8,10)-1]+=-t.amount;
@@ -657,7 +663,8 @@ function vTransacoes(){
   const seg=`<div class="seg" role="tablist"><button role="tab" aria-selected="${S.tv!=='subs'}" data-tv="extrato">Extrato</button><button role="tab" aria-selected="${S.tv==='subs'}" data-tv="subs">Assinaturas e fixos</button></div>`;
   if(S.tv==='subs')return `<section class="hero" style="padding-bottom:4px"><div class="hrow sp"><h2 style="font-size:24px">Transações</h2>${S.tv==='subs'?'':mchip()}</div></section>${seg}${vSubs()}`;
   const q=S.q.toLowerCase(),sk=subKeys();
-  const base=S.txs.filter(t=>!hiddenTx(t)&&t.date.slice(0,7)===S.month&&(!S.fa||bankOf(t.account)===S.fa)&&(!q||t.desc.toLowerCase().includes(q)||dn(t.desc).toLowerCase().includes(q))&&(S.flow==='all'||(S.flow==='in'?t.amount>0:t.amount<0)));
+  const parcM=S.txs.filter(t=>!hiddenTx(t)&&t.date.slice(0,7)===S.month&&laterParc(t)&&(!S.fa||bankOf(t.account)===S.fa)),parcV=parcM.reduce((a,t)=>a-t.amount,0);
+  const base=S.txs.filter(t=>!hiddenTx(t)&&!skipParc(t)&&t.date.slice(0,7)===S.month&&(!S.fa||bankOf(t.account)===S.fa)&&(!q||t.desc.toLowerCase().includes(q)||dn(t.desc).toLowerCase().includes(q))&&(S.flow==='all'||(S.flow==='in'?t.amount>0:t.amount<0)));
   const list=base.filter(t=>!S.fc||t.cat===S.fc);
   // mesma regra do resumo: ignora faturas/entre contas/investimentos; estorno de compra abate das saídas
   let inc=0,out=0;for(const t of list){if(EXCL.has(t.cat))continue;if(t.amount>0&&(t.cat==='Receitas'||t.cat==='Transferências'))inc+=t.amount;else out-=t.amount}out=Math.max(0,out);
@@ -666,6 +673,7 @@ function vTransacoes(){
   const outros=S.txs.filter(t=>t.cat==='Outros'&&!hiddenTx(t)).length;
   let h=`<section class="hero" style="padding-bottom:4px"><div class="hrow sp"><h2 style="font-size:24px">Transações</h2>${S.tv==='subs'?'':mchip()}</div></section>${seg}
   <div class="kpis two"><div class="kpi"><small>Entradas</small><b class="pos">${brl(inc)}</b></div><div class="kpi"><small>Saídas</small><b>${brl(out)}</b></div></div>
+  ${parcM.length?`<button class="parct" data-act="toggleparc" aria-pressed="${!!S.showParc}"><span><b>Parcelas de compras antigas</b><span class="note">${parcM.length} ${parcM.length>1?'parcelas':'parcela'} · ${brl(parcV)} ${S.showParc?'· somando nas saídas':'· fora das saídas'}</span></span><span class="sw" aria-hidden="true"><i></i></span></button>`:''}
   <div class="srch"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" type="search" placeholder="Buscar em ${ymLabel(S.month,1)}" value="${esc(S.q)}" aria-label="Buscar"></div>
   <div class="frow">
     <div class="seg sm"><button aria-pressed="${S.flow==='all'}" data-flow="all">Tudo</button><button aria-pressed="${S.flow==='out'}" data-flow="out">Saídas</button><button aria-pressed="${S.flow==='in'}" data-flow="in">Entradas</button></div>
@@ -1081,6 +1089,7 @@ document.addEventListener('click',e=>{
   if(a==='addtx')return addSheet();
   if(a==='aicat')return aiCategorize();
   if(a==='ainames')return aiNames(el);
+  if(a==='toggleparc'){S.showParc=!S.showParc;render();return}
   if(a==='aiorg')return (async()=>{el.disabled=true;el.lastChild.textContent='Organizando…';await aiNames(null);if(S.txs.some(t=>t.cat==='Outros'))await aiCategorize();render()})();
   if(a==='clearchat'){S.chat=[];S.chatMsgs=[];render();return}
   if(a==='saveadd'){const desc=document.getElementById('ndesc').value.trim()||'Lançamento',v=Math.abs(num(document.getElementById('nval').value));
