@@ -196,7 +196,7 @@ async function runSync(uid, days) {
         balances[name] = acc.balance;
       }
       // GET /v2/transactions com paginação por cursor: "next" é a query string da próxima página.
-      let next = `?accountId=${encodeURIComponent(acc.id)}&dateFrom=${from}&dateTo=${to}`, n = 0, guard = 0;
+      let next = `?accountId=${encodeURIComponent(acc.id)}&dateFrom=${from}&dateTo=${to}`, n = 0, guard = 0, last = null, pend = 0;
       while (next && guard++ < 80) {
         const path = next.startsWith('http') ? (() => { const u = new URL(next); return u.pathname + u.search; })() : `/v2/transactions${next.startsWith('?') ? next : '?' + next}`;
         const r = await P(key, path);
@@ -228,10 +228,11 @@ async function runSync(uid, days) {
           });
           if (fx) fxRows.push({ id: rows[rows.length - 1].id, amount: amt });
           n++;
+          const dd = day(t.date); if (!last || dd > last) last = dd; if (t.status && t.status !== 'POSTED') pend++;
         }
         next = r.next || null;
       }
-      report.push({ conta: name, transacoes: n });
+      report.push({ conta: name, transacoes: n, ultima: last, pendentes: pend });
     }
   }));
 
