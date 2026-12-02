@@ -137,7 +137,7 @@ function accountNames(accs) {
 }
 const day = (iso) => String(iso || '').slice(0, 10);
 
-async function runSync(uid, days) {
+async function runSync(uid, days, refresh = true) {
   const db = sb();
   const settings = await db.getSettings(uid);
   const rules = settings.rules || {};
@@ -163,7 +163,20 @@ async function runSync(uid, days) {
   }
   const owner = TC.ownerFrom(ownerName);
   await Promise.all(items.map(async (item) => {
-    try { const it = await P(key, `/items/${encodeURIComponent(item)}`); console.log('item', JSON.stringify({ id: item, status: it.status, executionStatus: it.executionStatus, lastUpdatedAt: it.lastUpdatedAt, error: it.error && (it.error.code || it.error.message) })); } catch (e) { console.log('item', item, 'erro ao ler status:', e.message); }
+    // pede ao Pluggy para buscar dados novos se a última atualização tiver mais de 3 h, e espera terminar (até ~2 min)
+    try {
+      const ip = `/items/${encodeURIComponent(item)}`;
+      let it = await P(key, ip);
+      const log = (tag) => console.log(tag, JSON.stringify({ id: item, status: it.status, executionStatus: it.executionStatus, lastUpdatedAt: it.lastUpdatedAt, nextAutoSyncAt: it.nextAutoSyncAt, error: it.error && (it.error.code || it.error.message) }));
+      log('item');
+      const age = Date.now() - new Date(it.lastUpdatedAt || 0).getTime();
+      if (refresh && age > 3 * 3600e3 && !/UPDATING|LOGIN_IN_PROGRESS/.test(it.status || '')) {
+        await j(`${PLUGGY}${ip}`, { method: 'PATCH', headers: { 'X-API-KEY': key, 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(30000) });
+        const t0 = Date.now();
+        do { await new Promise((z) => setTimeout(z, 5000)); it = await P(key, ip); } while (/UPDATING|LOGIN_IN_PROGRESS|CREATED/.test(it.status || '') && Date.now() - t0 < 120000);
+        log('item atualizado');
+      }
+    } catch (e) { console.log('item', item, 'erro ao atualizar:', (e.message || '').slice(0, 160)); }
     const accs = (await P(key, `/accounts?itemId=${encodeURIComponent(item)}`)).results || [];
     const names = accountNames(accs);
     for (const acc of accs) {
