@@ -501,7 +501,7 @@ function invoices(name){
   const open=invKey(TODAY,c);
   const calc={...inv};
   if(c.bills)for(const [dy,v] of Object.entries(c.bills)){const k=bk(dy,c);if(k<open&&v>0)inv[k]=v} // fatura fechada: vale o valor oficial do banco
-  const fut={},futItems={};const parc=series.map(t=>{const base=invKey(t.date,c,t),left=t.inst.of-t.inst.n;for(let i=1;i<=left;i++){const k=shiftYM(base,i);if(k<=open)continue;fut[k]=(fut[k]||0)-t.amount;(futItems[k]||(futItems[k]=[])).push({desc:merchant(t.desc),n:t.inst.n+i,of:t.inst.of,v:-t.amount,cat:t.cat})}return{desc:merchant(t.desc),n:t.inst.n,of:t.inst.of,v:-t.amount,left,end:shiftYM(base,left)}}).filter(p=>p.end>open);
+  const fut={},futItems={};const parc=series.map(t=>{const base=invKey(t.date,c,t),left=t.inst.of-t.inst.n;for(let i=1;i<=left;i++){const k=shiftYM(base,i);if(k<open)continue;fut[k]=(fut[k]||0)-t.amount;(futItems[k]||(futItems[k]=[])).push({desc:merchant(t.desc),n:t.inst.n+i,of:t.inst.of,v:-t.amount,cat:t.cat})}return{desc:merchant(t.desc),n:t.inst.n,of:t.inst.of,v:-t.amount,left,end:shiftYM(base,left)}}).filter(p=>p.end>open);
   return{inv,calc,fut,futItems,parc:parc.sort((a,b)=>b.v*b.left-a.v*a.left),open};
 }
 function budgetState(ym){
@@ -598,17 +598,26 @@ function vCartoes(){
     const avail=c.avail!=null?Math.max(0,c.avail):Math.max(0,(c.limit||0)-open-futT);
     const pOpen=lim?Math.min(100,open/lim*100):0,pFut=lim?Math.min(100-pOpen,futT/lim*100):0;
     const [oy,om]=I.open.split('-').map(Number);const dueYM=c.due>c.close?I.open:shiftYM(I.open,1);
+    // entre o fechamento e o vencimento, o que importa é a fatura fechada que ainda vai ser paga
+    const pk=shiftYM(I.open,-1),pAmt=I.inv[pk]||0,pDueYM=c.due>c.close?pk:shiftYM(pk,1);
+    const pDue=ymd(+pDueYM.slice(0,4),+pDueYM.slice(5)-1,Math.min(c.due,daysIn(+pDueYM.slice(0,4),+pDueYM.slice(5)-1)));
+    const pClose=ymd(+pk.slice(0,4),+pk.slice(5)-1,Math.min(c.close,daysIn(+pk.slice(0,4),+pk.slice(5)-1)));
+    const paid=S.txs.filter(t=>t.account===n&&t.cat==='Fatura do cartão'&&t.amount>0&&t.date>=pClose).reduce((a,t)=>a+t.amount,0);
+    const pend=pAmt>0.5&&TODAY<=pDue&&paid<pAmt-1;
+    const fNow=open+(pend?pAmt-paid:0),fFut=Math.max(0,futT-(pend&&c.cur!=null&&c.avail!=null?pAmt-paid:0));
+    const qOpen=lim?Math.min(100,fNow/lim*100):0,qFut=lim?Math.min(100-qOpen,fFut/lim*100):0;
     h+=`<section class="panel" style="--cc:${c1}"><div class="cw">
       <div><div class="cc" style="--c1:${c1};--c2:${c2}">
         <div class="t"><b>${esc(n)}</b><span class="chipc" aria-hidden="true"></span></div>
-        <div><small>Fatura aberta · ${ymLabel(I.open,1)}</small><div class="v">${brl(open)}</div></div>
-        <div class="ccf"><span>Fecha dia ${c.close}</span><span>Vence ${pad(c.due)}/${dueYM.slice(5)}</span></div>
+        ${pend?`<div><small>Fatura fechada · ${ymLabel(pk,1)} · vence ${pDue.slice(8)}/${pDue.slice(5,7)}</small><div class="v">${brl(pAmt)}</div></div>
+        <div class="ccf"><span>Aberta (${ymLabel(I.open,1)}): ${brl(open)}</span><span>Fecha dia ${c.close}</span></div>`:`<div><small>Fatura aberta · ${ymLabel(I.open,1)}</small><div class="v">${brl(open)}</div></div>
+        <div class="ccf"><span>Fecha dia ${c.close}</span><span>Vence ${pad(c.due)}/${dueYM.slice(5)}</span></div>`}
       </div>
       <div class="cpick"><button class="cpbtn" data-cp="${esc(n)}" aria-expanded="${!!S.cpOpen[n]}"><span class="sw sm" style="--a:${c1};--b:${c2}"></span>Cor do cartão: ${CARDP[cardColor(n)[2]][0]}<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="${S.cpOpen[n]?'M6 15l6-6 6 6':'M6 9l6 6 6-6'}"/></svg></button>
       ${S.cpOpen[n]?`<div class="swatches" role="group" aria-label="Cor do cartão">${Object.entries(CARDP).map(([k,[lab,a,b]])=>`<button class="sw" style="--a:${a};--b:${b}" aria-label="${lab}" title="${lab}" aria-pressed="${cardColor(n)[2]===k}" data-ccolor="${esc(n)}|${k}"></button>`).join('')}</div>`:''}</div></div>
       <div>
-        ${c.limit?`<h2>Limite</h2><div class="lim" role="img" aria-label="Uso do limite"><i style="width:${pOpen.toFixed(1)}%;background:${c1}"></i><i style="width:${pFut.toFixed(1)}%;background:color-mix(in srgb,${c1} 40%,transparent)"></i></div>
-        <div class="limleg"><div><i style="background:${c1}"></i>Fatura<b>${brl0(open)}</b></div><div><i style="background:color-mix(in srgb,${c1} 40%,transparent)"></i>Próximas<b>${brl0(futT)}</b></div><div><i style="background:var(--s2)"></i>Livre<b>${brl0(avail)}</b></div></div>`:`<h2>Limite</h2><p class="note">Informe o limite em “Ajustes do cartão” para ver quanto está livre.</p>`}
+        ${c.limit?`<h2>Limite</h2><div class="lim" role="img" aria-label="Uso do limite"><i style="width:${qOpen.toFixed(1)}%;background:${c1}"></i><i style="width:${qFut.toFixed(1)}%;background:color-mix(in srgb,${c1} 40%,transparent)"></i></div>
+        <div class="limleg"><div><i style="background:${c1}"></i>${pend?'A pagar':'Fatura'}<b>${brl0(fNow)}</b></div><div><i style="background:color-mix(in srgb,${c1} 40%,transparent)"></i>Próximas<b>${brl0(fFut)}</b></div><div><i style="background:var(--s2)"></i>Livre<b>${brl0(avail)}</b></div></div>`:`<h2>Limite</h2><p class="note">Informe o limite em “Ajustes do cartão” para ver quanto está livre.</p>`}
         <h2 style="margin-top:20px">Faturas</h2><p class="sub">Toque num mês para ver o que vem nele</p>
         <div class="fig sm" data-chart="inv" data-card="${esc(n)}"></div>
         ${invDetail(n)}
