@@ -497,7 +497,10 @@ function invoices(name){
     const g=groups[normKey(t.desc)+'|'+t.inst.of]||(groups[normKey(t.desc)+'|'+t.inst.of]=[]);
     const m=g.find(x=>x.inst.n<t.inst.n&&Math.abs(x.amount-t.amount)<=Math.max(.15,Math.abs(t.amount)*.005));
     if(m)g[g.indexOf(m)]=t;else g.push(t)}
-  const series=Object.values(groups).flat();
+  let series=Object.values(groups).flat();
+  // compra parcelada estornada: um estorno do valor da parcela, depois dela, encerra a série (o banco cancela as próximas)
+  const refunds=S.txs.filter(t=>t.account===name&&t.amount>0&&!EXCL.has(t.cat)&&!/^pagamento/i.test(t.desc)).map(t=>({...t,used:false}));
+  series=series.filter(t=>{if(t.inst.n>=t.inst.of)return true;const r=refunds.find(r=>!r.used&&r.date>=t.date&&Math.abs(r.amount+t.amount)<=.02);if(r){r.used=true;return false}return true});
   const open=invKey(TODAY,c);
   const calc={...inv};
   if(c.bills)for(const [dy,v] of Object.entries(c.bills)){const k=bk(dy,c);if(k<open&&v>0)inv[k]=v} // fatura fechada: vale o valor oficial do banco
