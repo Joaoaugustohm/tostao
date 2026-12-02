@@ -137,7 +137,7 @@ function accountNames(accs) {
 }
 const day = (iso) => String(iso || '').slice(0, 10);
 
-async function runSync(uid, days, refresh = true) {
+async function runSync(uid, days, refresh = false) { // itens do Meu Pluggy não aceitam atualização forçada (400)
   const db = sb();
   const settings = await db.getSettings(uid);
   const rules = settings.rules || {};
