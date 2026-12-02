@@ -42,6 +42,15 @@ function sb() {
       }
       return null;
     },
+    async existing(uid, from) {
+      const out = [];
+      for (let off = 0; off < 20000; off += 1000) {
+        const r = await j(`${url}/rest/v1/transactions?user_id=eq.${uid}&date=gte.${from}&select=id,date,amount,account,description&order=id&limit=1000&offset=${off}`, { headers: h });
+        out.push(...r);
+        if (r.length < 1000) break;
+      }
+      return out;
+    },
     async getSettings(uid) {
       const rows = await j(`${url}/rest/v1/settings?user_id=eq.${uid}&select=data`, { headers: h });
       return (rows[0] && rows[0].data) || {};
@@ -251,7 +260,23 @@ async function runSync(uid, days, refresh = false) { // itens do Meu Pluggy não
 
   console.log('sync', JSON.stringify({ desde: from, itens: items.length, contas: report, lidas: rows.length }));
   const ign = settings.ignored || {};
-  const keep = rows.filter(r => !ign[r.id]);
+  // mesma transação vinda com outro ID (ex.: banco reconectado gera IDs novos): não duplica
+  const nk = (r) => [r.account, r.date, Number(r.amount).toFixed(2), String(r.description).toLowerCase()].join('|');
+  const have = new Map(), haveIds = new Set();
+  let ex = [];
+  try { ex = await db.existing(uid, from); } catch (e) { console.log('existing erro:', (e.message || '').slice(0, 120)); }
+  for (const e of ex) { haveIds.add(e.id); have.set(nk(e), (have.get(nk(e)) || 0) + 1); }
+  for (const r of rows) if (haveIds.has(r.id)) have.set(nk(r), (have.get(nk(r)) || 0) - 1); // essas já casam pelo ID
+  const seenNew = new Map();
+  let dup = 0;
+  const keep = rows.filter((r) => {
+    if (ign[r.id]) return false;
+    if (haveIds.has(r.id)) return true; // já existe com o mesmo ID: o insert ignora
+    const k = nk(r), used = seenNew.get(k) || 0;
+    if (used < (have.get(k) || 0)) { seenNew.set(k, used + 1); dup++; return false; }
+    return true;
+  });
+  if (dup) console.log('duplicadas ignoradas', dup);
   const novas = keep.length ? await db.insertNew(keep) : 0;
   if (fxRows.length) { try { console.log('fx corrigidas', await db.fixAmounts(uid, fxRows)); } catch (e) { console.log('fixAmounts erro:', (e.message || '').slice(0, 120)); } }
   let faturadas = 0;
