@@ -135,7 +135,7 @@ details.adj summary{cursor:pointer;color:var(--mute);font-size:14px;font-weight:
 /* chat */
 .chat{display:flex;flex-direction:column;gap:10px}
 /* Perguntar: tela fixa — só as mensagens rolam, a caixa de texto fica presa embaixo */
-body.chatmode{padding-bottom:0}
+body.chatmode{padding-bottom:0;min-height:100vh;min-height:100lvh;overflow:hidden} /* página sempre do tamanho da tela: no iPhone, página curta faz a barra de baixo subir */
 .chatpane{position:fixed;left:0;right:0;top:var(--toph,64px);bottom:var(--navh,84px);display:flex;flex-direction:column;max-width:1100px;margin:0 auto;padding:0 max(4vw,14px)}
 .chathead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:10px 0 6px}
 .chathead .btn{flex:none;white-space:nowrap;padding:0 10px;margin-top:-4px}.chathead h2{margin:0}.chathead .sub{margin:2px 0 0}
