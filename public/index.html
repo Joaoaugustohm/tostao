@@ -135,8 +135,8 @@ details.adj summary{cursor:pointer;color:var(--mute);font-size:14px;font-weight:
 /* chat */
 .chat{display:flex;flex-direction:column;gap:10px}
 /* Perguntar: tela fixa — só as mensagens rolam, a caixa de texto fica presa embaixo */
-body.chatmode{overflow:hidden;height:100dvh;padding-bottom:0}
-.chatpane{position:fixed;left:0;right:0;top:var(--toph,64px);bottom:max(var(--navh,84px),var(--kb,0px));display:flex;flex-direction:column;max-width:1100px;margin:0 auto;padding:0 max(4vw,14px)}
+body.chatmode{padding-bottom:0}
+.chatpane{position:fixed;left:0;right:0;top:var(--toph,64px);bottom:var(--navh,84px);display:flex;flex-direction:column;max-width:1100px;margin:0 auto;padding:0 max(4vw,14px)}
 .chathead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:10px 0 6px}
 .chathead .btn{flex:none;white-space:nowrap;padding:0 10px;margin-top:-4px}.chathead h2{margin:0}.chathead .sub{margin:2px 0 0}
 .chatscroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:6px 2px 10px}
@@ -888,12 +888,9 @@ function vChat(){
 
 const VIEWS={inicio:vInicio,transacoes:vTransacoes,cartoes:vCartoes,orcamentos:vOrcamentos,chat:vChat};
 function shellVars(){const r=document.documentElement.style,t=document.querySelector('.top'),n=document.querySelector('nav.tabs');if(t)r.setProperty('--toph',t.offsetHeight+'px');if(n)r.setProperty('--navh',n.offsetHeight+'px')}
-if(window.visualViewport){
-  // teclado do iPhone: sobe a caixa de texto enquanto ele está aberto; ao fechar, volta tudo pro lugar
-  const kb=()=>{const h=Math.max(0,innerHeight-visualViewport.height-visualViewport.offsetTop);document.documentElement.style.setProperty('--kb',(h>60?h:0)+'px');if(h<=60&&document.body.classList.contains('chatmode')&&scrollY)scrollTo(0,0)};
-  visualViewport.addEventListener('resize',kb);visualViewport.addEventListener('scroll',kb);
-  document.addEventListener('focusout',e=>{if(e.target&&e.target.id==='askq')setTimeout(()=>{scrollTo(0,0);kb()},80)});
-}
+// teclado do iPhone: ao fechar, o iOS às vezes deixa a tela deslocada; volta tudo pro lugar (algumas vezes, enquanto a animação termina)
+document.addEventListener('focusout',e=>{if(!e.target||e.target.id!=='askq')return;const fix=()=>{scrollTo(0,0);document.documentElement.scrollTop=0;document.body.scrollTop=0;shellVars()};[60,250,500,900].forEach(t=>setTimeout(fix,t))});
+if(window.visualViewport)visualViewport.addEventListener('resize',()=>{if(visualViewport.height>=innerHeight-1&&document.body.classList.contains('chatmode')){scrollTo(0,0);shellVars()}});
 addEventListener('resize',()=>shellVars());
 function render(){
   SUBK=null;
