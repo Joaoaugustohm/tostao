@@ -480,7 +480,7 @@ aiCall.json=async(input,opts={})=>{let r;for(let i=0;;i++){try{r=await aiCall(in
 /* ---------- numbers ---------- */
 function stats(ym){
   let inc=0,exp=0;const cat={},mer={};
-  for(const t of S.showParc?S.txs.concat(projTxs()):S.txs){
+  for(const t of parcOn(ym)?S.txs.concat(projTxs()):S.txs){
     if(t.date.slice(0,7)!==ym||EXCL.has(t.cat)||skipParc(t))continue;
     if(t.amount>0&&(t.cat==='Receitas'||t.cat==='Transferências')){inc+=t.amount;continue}
     const v=-t.amount;exp+=v;cat[t.cat]=(cat[t.cat]||0)+v;
@@ -541,11 +541,13 @@ function projTxs(){ // parcelas da fatura aberta que o banco ainda não lançou,
   return out;
 }
 const laterParc=t=>t.inst&&t.inst.n>=2&&t.amount<0; // parcela de compra antiga (2ª em diante)
-const skipParc=t=>!S.showParc&&laterParc(t);
+let PARC_AS=null; // comparação entre meses: usa a mesma regra de parcelas do mês atual
+const parcOn=ym=>S.showParc||(PARC_AS||ym)<TODAY.slice(0,7); // meses que já passaram: parcelas sempre contam
+const skipParc=t=>!parcOn(t.date.slice(0,7))&&laterParc(t);
 const counted=t=>!skipParc(t)&&!EXCL.has(t.cat)&&!(t.amount>0&&(t.cat==='Receitas'||t.cat==='Transferências'));
 function cumul(ym){
   const [y,m]=ym.split('-').map(Number),n=daysIn(y,m-1),a=Array(n).fill(0);
-  for(const t of S.showParc?S.txs.concat(projTxs()):S.txs)if(t.date.slice(0,7)===ym&&counted(t))a[+t.date.slice(8,10)-1]+=-t.amount;
+  for(const t of parcOn(ym)?S.txs.concat(projTxs()):S.txs)if(t.date.slice(0,7)===ym&&counted(t))a[+t.date.slice(8,10)-1]+=-t.amount;
   for(let i=1;i<n;i++)a[i]+=a[i-1];
   return ym===CUR?a.slice(0,now.getDate()):a;
 }
@@ -559,7 +561,7 @@ function donut(list,total){
 }
 function catDetail(ym){
   const c=S.catSel;if(!c)return'';
-  const rows=(S.showParc?S.txs.concat(projTxs()):S.txs).filter(t=>t.date.slice(0,7)===ym&&t.cat===c&&counted(t)).sort((a,b)=>a.amount-b.amount);
+  const rows=(parcOn(ym)?S.txs.concat(projTxs()):S.txs).filter(t=>t.date.slice(0,7)===ym&&t.cat===c&&counted(t)).sort((a,b)=>a.amount-b.amount);
   if(!rows.length)return'';
   const all=S.catAll,shown=all?rows:rows.slice(0,6),tot=rows.reduce((a,t)=>a-t.amount,0);
   return `<div class="invd" style="--cl:${CATS[c]||'#6b6e75'}"><div class="invh"><div><b>${esc(c)} em ${ymLabel(ym).split(' ')[0]}</b><div class="note">${rows.length} ${rows.length===1?'lançamento':'lançamentos'}</div></div><b class="num invt">${brl(tot)}</b></div>
@@ -568,7 +570,7 @@ function catDetail(ym){
 }
 
 function vInicio(){
-  const ym=CUR,s=stats(ym),p=stats(shiftYM(ym,-1));
+  const ym=CUR,s=stats(ym);PARC_AS=ym;const p=stats(shiftYM(ym,-1));PARC_AS=null;
   const diff=p.exp?((s.exp-p.exp)/p.exp*100):null;
   const isCur=ym===CUR,[y,m]=ym.split('-').map(Number);
   const pace=isCur&&now.getDate()>3?s.exp/now.getDate()*daysIn(y,m-1):0;
@@ -690,7 +692,7 @@ function vTransacoes(){
   const q=S.q.toLowerCase(),sk=subKeys();
   const PJ=projTxs();
   const parcM=S.txs.concat(PJ).filter(t=>!hiddenTx(t)&&t.date.slice(0,7)===S.month&&laterParc(t)&&(!S.fa||bankOf(t.account)===S.fa)),parcV=parcM.reduce((a,t)=>a-t.amount,0);
-  const base=(S.showParc?S.txs.concat(PJ):S.txs).filter(t=>!hiddenTx(t)&&!skipParc(t)&&t.date.slice(0,7)===S.month&&(!S.fa||bankOf(t.account)===S.fa)&&(!q||t.desc.toLowerCase().includes(q)||dn(t.desc).toLowerCase().includes(q))&&(S.flow==='all'||(S.flow==='in'?t.amount>0:t.amount<0)));
+  const base=(parcOn(S.month)?S.txs.concat(PJ):S.txs).filter(t=>!hiddenTx(t)&&!skipParc(t)&&t.date.slice(0,7)===S.month&&(!S.fa||bankOf(t.account)===S.fa)&&(!q||t.desc.toLowerCase().includes(q)||dn(t.desc).toLowerCase().includes(q))&&(S.flow==='all'||(S.flow==='in'?t.amount>0:t.amount<0)));
   const list=base.filter(t=>!S.fc||t.cat===S.fc);
   // mesma regra do resumo: ignora faturas/entre contas/investimentos; estorno de compra abate das saídas
   let inc=0,out=0;for(const t of list){if(EXCL.has(t.cat))continue;if(t.amount>0&&(t.cat==='Receitas'||t.cat==='Transferências'))inc+=t.amount;else out-=t.amount}out=Math.max(0,out);
@@ -699,7 +701,7 @@ function vTransacoes(){
   const outros=S.txs.filter(t=>t.cat==='Outros'&&!hiddenTx(t)).length;
   let h=`<section class="hero" style="padding-bottom:4px"><div class="hrow sp"><h2 style="font-size:24px">Transações</h2>${S.tv==='subs'?'':mchip()}</div></section>${seg}
   <div class="kpis two"><div class="kpi"><small>Entradas</small><b class="pos">${brl(inc)}</b></div><div class="kpi"><small>Saídas</small><b>${brl(out)}</b></div></div>
-  ${parcM.length?`<button class="parct" data-act="toggleparc" aria-pressed="${!!S.showParc}"><span><b>Parcelas de compras antigas</b><span class="note">${parcM.length} ${parcM.length>1?'parcelas':'parcela'} · ${brl(parcV)} ${S.showParc?'· somando nas saídas':'· fora das saídas'}</span></span><span class="sw" aria-hidden="true"><i></i></span></button>`:''}
+  ${parcM.length&&S.month>=TODAY.slice(0,7)?`<button class="parct" data-act="toggleparc" aria-pressed="${!!S.showParc}"><span><b>Parcelas de compras antigas</b><span class="note">${parcM.length} ${parcM.length>1?'parcelas':'parcela'} · ${brl(parcV)} ${S.showParc?'· somando nas saídas':'· fora das saídas'}</span></span><span class="sw" aria-hidden="true"><i></i></span></button>`:''}
   <div class="srch"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" type="search" placeholder="Buscar em ${ymLabel(S.month,1)}" value="${esc(S.q)}" aria-label="Buscar"></div>
   <div class="frow">
     <div class="seg sm"><button aria-pressed="${S.flow==='all'}" data-flow="all">Tudo</button><button aria-pressed="${S.flow==='out'}" data-flow="out">Saídas</button><button aria-pressed="${S.flow==='in'}" data-flow="in">Entradas</button></div>
@@ -824,7 +826,7 @@ function monthSheet(){
 /* ---------- charts (drawn at real pixel size) ---------- */
 let gid=0;
 function chartCum(svg,W,H){
-  const a=cumul(CUR),b=cumul(shiftYM(CUR,-1));
+  const a=cumul(CUR);PARC_AS=CUR;const b=cumul(shiftYM(CUR,-1));PARC_AS=null;
   const n=Math.max(a.length,b.length,28),mx=Math.max(1,...a,...b)*1.12;
   const pl=4,pr=W<520?40:56,pt=14,pb=26,iw=W-pl-pr,ih=H-pt-pb;
   const X=i=>pl+i/(n-1)*iw,Y=v=>pt+ih-v/mx*ih;
