@@ -28,7 +28,7 @@ html{background:var(--bg);overscroll-behavior:none}
 body{margin:0;overscroll-behavior:none;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip;padding-bottom:92px;-webkit-font-smoothing:antialiased}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
-.top{display:flex;align-items:center;gap:8px;padding:calc(12px + env(safe-area-inset-top)) max(4vw,14px) 12px;position:sticky;top:0;z-index:5;background:rgba(9,9,11,.82);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;gap:8px;padding:calc(12px + env(safe-area-inset-top)) max(4vw,14px) 12px;position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);transform:translateZ(0)} /* fundo sólido: o desfoque deixava o logo borrado no iPhone */
 .brand{font-weight:800;font-size:19px;letter-spacing:-.02em;display:flex;align-items:center;gap:9px}
 .brand img{width:28px;height:28px;border-radius:8px;display:block;box-shadow:0 0 0 1px rgba(255,255,255,.08)}
 .brand i{width:24px;height:24px;border-radius:8px;background:linear-gradient(145deg,#ffffff,#7a7a86);display:inline-block}
