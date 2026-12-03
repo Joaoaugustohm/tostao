@@ -888,7 +888,12 @@ function vChat(){
 
 const VIEWS={inicio:vInicio,transacoes:vTransacoes,cartoes:vCartoes,orcamentos:vOrcamentos,chat:vChat};
 function shellVars(){const r=document.documentElement.style,t=document.querySelector('.top'),n=document.querySelector('nav.tabs');if(t)r.setProperty('--toph',t.offsetHeight+'px');if(n)r.setProperty('--navh',n.offsetHeight+'px')}
-if(window.visualViewport){const kb=()=>{document.documentElement.style.setProperty('--kb',Math.max(0,innerHeight-visualViewport.height-visualViewport.offsetTop)+'px')};visualViewport.addEventListener('resize',kb);visualViewport.addEventListener('scroll',kb)}
+if(window.visualViewport){
+  // teclado do iPhone: sobe a caixa de texto enquanto ele está aberto; ao fechar, volta tudo pro lugar
+  const kb=()=>{const h=Math.max(0,innerHeight-visualViewport.height-visualViewport.offsetTop);document.documentElement.style.setProperty('--kb',(h>60?h:0)+'px');if(h<=60&&document.body.classList.contains('chatmode')&&scrollY)scrollTo(0,0)};
+  visualViewport.addEventListener('resize',kb);visualViewport.addEventListener('scroll',kb);
+  document.addEventListener('focusout',e=>{if(e.target&&e.target.id==='askq')setTimeout(()=>{scrollTo(0,0);kb()},80)});
+}
 addEventListener('resize',()=>shellVars());
 function render(){
   SUBK=null;
