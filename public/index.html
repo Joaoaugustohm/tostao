@@ -131,7 +131,8 @@ details.adj summary{cursor:pointer;color:var(--mute);font-size:14px;font-weight:
 .set label{font-size:13px;color:var(--mute);display:flex;flex-direction:column;gap:4px}
 .set input{width:6.5em;min-height:42px;border-radius:12px;border:1px solid var(--line);background:var(--s2);padding:0 10px;font-size:16px}
 /* chat */
-.chat{display:flex;flex-direction:column;gap:10px;min-height:40vh}
+.chat{display:flex;flex-direction:column;gap:10px;min-height:30vh;max-height:min(58vh,620px);max-height:min(58dvh,620px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:2px 4px 2px 0;scroll-behavior:auto}
+.chat:empty{min-height:0;max-height:none}
 .msg{max-width:88%;padding:11px 15px;border-radius:18px;font-size:16px;white-space:pre-wrap;overflow-wrap:anywhere}
 .msg.u{align-self:flex-end;background:var(--ac);color:var(--ac-ink);border-bottom-right-radius:6px;font-weight:600}
 .msg.a{align-self:flex-start;background:var(--s1);border:1px solid var(--line);border-bottom-left-radius:6px}
@@ -890,7 +891,7 @@ function render(){
   if(S.loading){view.innerHTML=`<section class="skel" aria-busy="true" aria-label="Carregando seus dados"><div class="sk h"></div><div class="sk-row"><div class="sk"></div><div class="sk"></div></div><div class="sk big"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></section>`;return}
   try{view.innerHTML=VIEWS[S.tab]()}catch(err){console.error(err);view.innerHTML='<section class="panel"><p class="empty">Algo deu errado nesta tela: '+esc(err&&err.message||err)+'</p></section>'}
   drawFigs();
-  if(S.tab==='chat'){const c=document.getElementById('chat');if(c&&S.chat.length)c.lastElementChild.scrollIntoView({block:'end'})}
+  if(S.tab==='chat'){const c=document.getElementById('chat');if(c&&S.chat.length)c.scrollTop=c.scrollHeight} // rola só a caixa do chat, não a página
 }
 function go(tab){S.tab=tab;try{history.replaceState(null,'','#'+tab)}catch(e){location.hash=tab}render();scrollTo(0,0)}
 
@@ -1018,7 +1019,7 @@ Contas: ${[...new Set(S.txs.map(t=>t.account))].join(', ')||'nenhuma'}. Cartões
   prev=prev.map(m=>m.role==='tool'?{...m,content:String(m.content).slice(0,4000)}:m);
   const hist=[...prev,{role:'user',content:ctx+'\n\nPergunta: '+text.trim()}];
   try{
-    const res=await SAMPLE(hist,{tools:toolsFor(),cache:false,onText:({text})=>{msg.content=text;const c=document.getElementById('chat');if(c&&S.tab==='chat'){c.lastElementChild.innerHTML=md(text);c.lastElementChild.scrollIntoView({block:'end'})}}});
+    const res=await SAMPLE(hist,{tools:toolsFor(),cache:false,onText:({text})=>{msg.content=text;const c=document.getElementById('chat');if(c&&S.tab==='chat'){c.lastElementChild.innerHTML=md(text);if(c.scrollHeight-c.scrollTop-c.clientHeight<120)c.scrollTop=c.scrollHeight}}});
     msg.content=res.text||msg.content||'Sem resposta.';
     if(res.msgs){const ms=res.msgs.slice();ms[prev.length]={role:'user',content:text.trim()};S.chatMsgs=ms}
   }catch(e){msg.content=e&&e.code==='rate_limited'?'Muitas perguntas seguidas. Tente de novo em instantes.':e&&e.code==='not_granted'?'O chat precisa da sua permissão para usar o Claude.':'Não consegui responder agora.'+(e&&e.text?'\n\n'+e.text:'')}
