@@ -24,8 +24,8 @@
 --bg:#09090b;--s1:#121215;--s2:#1a1a1f;--line:#24242a;--ink:#f4f4f6;--mute:#8d8d98;--dim:#5d5d66;
 --ac:#f4f4f6;--ac-ink:#09090b;--pos:#3ddc97;--red:#ff6b6b;--warn:#ffb547;--r:20px}
 *{box-sizing:border-box;min-width:0}
-html{background:var(--bg)}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip;padding-bottom:92px;-webkit-font-smoothing:antialiased}
+html{background:var(--bg);overscroll-behavior:none}
+body{margin:0;overscroll-behavior:none;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip;padding-bottom:92px;-webkit-font-smoothing:antialiased}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 .top{display:flex;align-items:center;gap:8px;padding:calc(12px + env(safe-area-inset-top)) max(4vw,14px) 12px;position:sticky;top:0;z-index:5;background:rgba(9,9,11,.82);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
@@ -131,8 +131,14 @@ details.adj summary{cursor:pointer;color:var(--mute);font-size:14px;font-weight:
 .set label{font-size:13px;color:var(--mute);display:flex;flex-direction:column;gap:4px}
 .set input{width:6.5em;min-height:42px;border-radius:12px;border:1px solid var(--line);background:var(--s2);padding:0 10px;font-size:16px}
 /* chat */
-.chat{display:flex;flex-direction:column;gap:10px;min-height:30vh;max-height:min(58vh,620px);max-height:min(58dvh,620px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:2px 4px 2px 0;scroll-behavior:auto}
-.chat:empty{min-height:0;max-height:none}
+.chat{display:flex;flex-direction:column;gap:10px}
+/* Perguntar: tela fixa — só as mensagens rolam, a caixa de texto fica presa embaixo */
+body.chatmode{overflow:hidden;height:100dvh;padding-bottom:0}
+.chatpane{position:fixed;left:0;right:0;top:var(--toph,64px);bottom:max(var(--navh,84px),var(--kb,0px));display:flex;flex-direction:column;max-width:1100px;margin:0 auto;padding:0 max(4vw,14px)}
+.chathead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:10px 0 6px}
+.chathead .btn{flex:none;white-space:nowrap;padding:0 10px;margin-top:-4px}.chathead h2{margin:0}.chathead .sub{margin:2px 0 0}
+.chatscroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:6px 2px 10px}
+.chatpane .ask{position:static;padding:10px 0 12px;border-top:1px solid var(--line)}
 .msg{max-width:88%;padding:11px 15px;border-radius:18px;font-size:16px;white-space:pre-wrap;overflow-wrap:anywhere}
 .msg.u{align-self:flex-end;background:var(--ac);color:var(--ac-ink);border-bottom-right-radius:6px;font-weight:600}
 .msg.a{align-self:flex-start;background:var(--s1);border:1px solid var(--line);border-bottom-left-radius:6px}
@@ -872,26 +878,28 @@ function md(t){return esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^#{1
 function vChat(){
   const chips=['Quanto gastei com delivery este mês?','Onde posso economizar?','Como está minha fatura do cartão?','Compare este mês com o anterior','Quais assinaturas eu pago?'];
   if(!SAMPLE)return `<section class="band"><h2>Pergunte sobre seu dinheiro</h2><p class="empty">${S.loading?'Carregando…':'O chat está desligado. Para ligar, crie uma chave grátis no Groq e coloque em AI_API_KEY na Vercel (veja o LEIA-ME).'}</p></section>`;
-  return `<section class="band"><h2>Pergunte sobre seu dinheiro</h2>
-  <p class="sub">A IA consulta suas transações para responder.</p>
-  <div class="chat" id="chat">${S.chat.length?S.chat.map(m=>`<div class="msg ${m.role==='user'?'u':'a'}">${m.role==='user'?esc(m.content):md(m.content||'Pensando…')}</div>`).join(''):''}</div>
-  ${S.chat.length?'':`<div class="chips">${chips.map(c=>`<button class="chip" data-ask="${esc(c)}">${esc(c)}</button>`).join('')}</div>`}
-  <form class="ask" id="askf"><input id="askq" placeholder="Ex.: quanto gastei no iFood em outubro?" autocomplete="off" aria-label="Pergunta"><button class="btn pri" ${S.busy?'disabled':''}>Enviar</button></form>
-  ${S.chat.length?'<button class="btn ghost" data-act="clearchat">Nova conversa</button>':''}</section>`;
+  return `<section class="chatpane">
+  <div class="chathead"><div><h2>Pergunte sobre seu dinheiro</h2><p class="sub">A IA consulta suas transações para responder.</p></div>${S.chat.length?'<button class="btn ghost quiet" data-act="clearchat">Nova conversa</button>':''}</div>
+  <div class="chatscroll" id="chatscroll">${S.chat.length?`<div class="chat" id="chat">${S.chat.map(m=>`<div class="msg ${m.role==='user'?'u':'a'}">${m.role==='user'?esc(m.content):md(m.content||'Pensando…')}</div>`).join('')}</div>`:`<div class="chips">${chips.map(c=>`<button class="chip" data-ask="${esc(c)}">${esc(c)}</button>`).join('')}</div>`}</div>
+  <form class="ask" id="askf"><input id="askq" placeholder="Ex.: quanto gastei no iFood em outubro?" autocomplete="off" aria-label="Pergunta"><button class="btn pri" ${S.busy?'disabled':''}>Enviar</button></form></section>`;
 }
 
 const VIEWS={inicio:vInicio,transacoes:vTransacoes,cartoes:vCartoes,orcamentos:vOrcamentos,chat:vChat};
+function shellVars(){const r=document.documentElement.style,t=document.querySelector('.top'),n=document.querySelector('nav.tabs');if(t)r.setProperty('--toph',t.offsetHeight+'px');if(n)r.setProperty('--navh',n.offsetHeight+'px')}
+if(window.visualViewport){const kb=()=>{document.documentElement.style.setProperty('--kb',Math.max(0,innerHeight-visualViewport.height-visualViewport.offsetTop)+'px')};visualViewport.addEventListener('resize',kb);visualViewport.addEventListener('scroll',kb)}
+addEventListener('resize',()=>shellVars());
 function render(){
   SUBK=null;
   document.body.classList.toggle('auth',S.auth==='login');
   if(S.auth==='login'){document.getElementById('demo').innerHTML='';view.innerHTML=vLogin();return}
+  document.body.classList.toggle('chatmode',S.tab==='chat');shellVars();
   document.querySelectorAll('.tab').forEach(b=>b.dataset.tab===S.tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   const dm=document.getElementById('demo');
   dm.innerHTML=S.loading?'<div class="demo">Carregando seus dados…</div>':S.status?`<div class="demo">${esc(S.status)}</div>`:S.demo?`<div class="demo">Dados de exemplo. <button data-act="sync">Sincronize seus bancos</button> ou <button data-act="import">importe um extrato</button>.</div>`:'';
   if(S.loading){view.innerHTML=`<section class="skel" aria-busy="true" aria-label="Carregando seus dados"><div class="sk h"></div><div class="sk-row"><div class="sk"></div><div class="sk"></div></div><div class="sk big"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></section>`;return}
   try{view.innerHTML=VIEWS[S.tab]()}catch(err){console.error(err);view.innerHTML='<section class="panel"><p class="empty">Algo deu errado nesta tela: '+esc(err&&err.message||err)+'</p></section>'}
   drawFigs();
-  if(S.tab==='chat'){const c=document.getElementById('chat');if(c&&S.chat.length)c.scrollTop=c.scrollHeight} // rola só a caixa do chat, não a página
+  if(S.tab==='chat'){const c=document.getElementById('chatscroll');if(c)c.scrollTop=c.scrollHeight} // rola só a caixa do chat, não a página
 }
 function go(tab){S.tab=tab;try{history.replaceState(null,'','#'+tab)}catch(e){location.hash=tab}render();scrollTo(0,0)}
 
@@ -1019,7 +1027,7 @@ Contas: ${[...new Set(S.txs.map(t=>t.account))].join(', ')||'nenhuma'}. Cartões
   prev=prev.map(m=>m.role==='tool'?{...m,content:String(m.content).slice(0,4000)}:m);
   const hist=[...prev,{role:'user',content:ctx+'\n\nPergunta: '+text.trim()}];
   try{
-    const res=await SAMPLE(hist,{tools:toolsFor(),cache:false,onText:({text})=>{msg.content=text;const c=document.getElementById('chat');if(c&&S.tab==='chat'){c.lastElementChild.innerHTML=md(text);if(c.scrollHeight-c.scrollTop-c.clientHeight<120)c.scrollTop=c.scrollHeight}}});
+    const res=await SAMPLE(hist,{tools:toolsFor(),cache:false,onText:({text})=>{msg.content=text;const c=document.getElementById('chat');if(c&&S.tab==='chat'){c.lastElementChild.innerHTML=md(text);const sc=document.getElementById('chatscroll');if(sc&&sc.scrollHeight-sc.scrollTop-sc.clientHeight<160)sc.scrollTop=sc.scrollHeight}}});
     msg.content=res.text||msg.content||'Sem resposta.';
     if(res.msgs){const ms=res.msgs.slice();ms[prev.length]={role:'user',content:text.trim()};S.chatMsgs=ms}
   }catch(e){msg.content=e&&e.code==='rate_limited'?'Muitas perguntas seguidas. Tente de novo em instantes.':e&&e.code==='not_granted'?'O chat precisa da sua permissão para usar o Claude.':'Não consegui responder agora.'+(e&&e.text?'\n\n'+e.text:'')}
