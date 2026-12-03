@@ -140,7 +140,7 @@ body.chatmode{padding-bottom:0;min-height:100vh;min-height:100lvh;overflow:hidde
 .chathead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:10px 0 6px}
 .chathead .btn{flex:none;white-space:nowrap;padding:0 10px;margin-top:-4px}.chathead h2{margin:0}.chathead .sub{margin:2px 0 0}
 .chatscroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:6px 2px 10px}
-.body-kb{}body.kbopen .chatpane{bottom:var(--kb,0px)}body.kbopen nav.tabs{visibility:hidden}
+body.typing nav.tabs{display:none}body.typing .chatpane{bottom:0}
 .chatpane .ask{position:static;padding:10px 0 12px;border-top:1px solid var(--line)}
 .msg{max-width:88%;padding:11px 15px;border-radius:18px;font-size:16px;white-space:pre-wrap;overflow-wrap:anywhere}
 .msg.u{align-self:flex-end;background:var(--ac);color:var(--ac-ink);border-bottom-right-radius:6px;font-weight:600}
@@ -891,11 +891,9 @@ const VIEWS={inicio:vInicio,transacoes:vTransacoes,cartoes:vCartoes,orcamentos:v
 function shellVars(){const r=document.documentElement.style,t=document.querySelector('.top'),n=document.querySelector('nav.tabs');if(t)r.setProperty('--toph',t.offsetHeight+'px');if(n)r.setProperty('--navh',n.offsetHeight+'px')}
 // teclado do iPhone: ao fechar, o iOS às vezes deixa a tela deslocada; volta tudo pro lugar (algumas vezes, enquanto a animação termina)
 document.addEventListener('focusout',e=>{if(!e.target||e.target.id!=='askq')return;const fix=()=>{scrollTo(0,0);document.documentElement.scrollTop=0;document.body.scrollTop=0;shellVars()};[60,250,500,900].forEach(t=>setTimeout(fix,t))});
-// com o teclado aberto, a caixa de texto fica logo acima dele; ao fechar, volta pra cima da barra de baixo
-if(window.visualViewport){const vv=visualViewport,kb=()=>{const h=Math.round(innerHeight-vv.height-vv.offsetTop),open=h>80&&document.activeElement&&document.activeElement.id==='askq';
-  document.documentElement.style.setProperty('--kb',(open?h:0)+'px');document.body.classList.toggle('kbopen',open);
-  if(open){const sc=document.getElementById('chatscroll');if(sc)sc.scrollTop=sc.scrollHeight}};
-  vv.addEventListener('resize',kb);vv.addEventListener('scroll',kb);document.addEventListener('focusin',e=>{if(e.target&&e.target.id==='askq')[50,300,600].forEach(t=>setTimeout(kb,t))});document.addEventListener('focusout',()=>setTimeout(kb,60))}
+// digitando no chat: esconde a barra de baixo e encosta a caixa de texto no fim da tela (o iPhone a mantém acima do teclado)
+document.addEventListener('focusin',e=>{if(e.target&&e.target.id==='askq'){document.body.classList.add('typing');const sc=document.getElementById('chatscroll');if(sc)setTimeout(()=>sc.scrollTop=sc.scrollHeight,300)}});
+document.addEventListener('focusout',e=>{if(e.target&&e.target.id==='askq')document.body.classList.remove('typing')});
 addEventListener('resize',()=>shellVars());
 function render(){
   SUBK=null;
