@@ -389,7 +389,7 @@ function loadDemo(){S.demo=true;S.txs=demoData();S.cards={'Cartão Nubank':{clos
 
 /* ---------- storage: private per-person docs in the artifact db, else this browser ---------- */
 let SB=null,UID=null,MODE='mem',savedTx=new Map(),savedSettings='',saving=Promise.resolve();
-const settingsObj=()=>({budgets:S.budgets,cards:S.demo?(S.srvCards||{}):S.cards,rules:S.rules,balances:S.demo?(S.srvBalances||{}):S.balances,subIgnore:S.subIgnore,subForce:S.subForce,notCard:S.notCard,removedAcc:S.removedAcc,owner:S.owner||null,names:S.names||{},ignored:S.ignored||{},movedInv:Object.fromEntries(S.txs.filter(t=>t.moved).map(t=>[t.id,t.moved])),lastSync:S.lastSync||null,v:2});
+const settingsObj=()=>({budgets:S.budgets,cards:S.demo?(S.srvCards||{}):S.cards,rules:S.rules,balances:S.demo?(S.srvBalances||{}):S.balances,subIgnore:S.subIgnore,subForce:S.subForce,notCard:S.notCard,removedAcc:S.removedAcc,owner:S.owner||null,names:S.names||{},ignored:S.ignored||{},paidInv:S.paidInv||{},movedInv:Object.fromEntries(S.txs.filter(t=>t.moved).map(t=>[t.id,t.moved])),lastSync:S.lastSync||null,v:2});
 const txRow=t=>({user_id:UID,id:t.id,date:t.date,description:t.desc,amount:t.amount,account:t.account,cat:t.cat,inst:t.inst||null,manual:!!t.manual,source:t.source||'app',bill:t.bill||null});
 function persist(){saving=saving.then(doPersist).catch(e=>{console.error(e);toast('Não consegui salvar agora. Verifique a internet.')})}
 async function doPersist(){
@@ -412,7 +412,7 @@ async function loadData(){
   if(e1)throw e1;
   const d=(st&&st.data)||{};
   S.srvCards=d.cards||{};S.srvBalances=d.balances||{};
-  S.budgets=d.budgets||{};S.cards=d.cards||{};S.rules=d.rules||{};S.balances=d.balances||{};S.subIgnore=d.subIgnore||{};S.names=d.names||{};S.ignored=d.ignored||{};S.movedInv=d.movedInv||{};S.subForce=d.subForce||{};S.notCard=d.notCard||{};S.removedAcc=d.removedAcc||{};S.lastSync=d.lastSync||null;S.budgetsDemo=false;S.owner=(d.ownerName&&TC.ownerFrom(d.ownerName))||d.owner||null;
+  S.budgets=d.budgets||{};S.cards=d.cards||{};S.rules=d.rules||{};S.balances=d.balances||{};S.subIgnore=d.subIgnore||{};S.names=d.names||{};S.ignored=d.ignored||{};S.paidInv=d.paidInv||{};S.movedInv=d.movedInv||{};S.subForce=d.subForce||{};S.notCard=d.notCard||{};S.removedAcc=d.removedAcc||{};S.lastSync=d.lastSync||null;S.budgetsDemo=false;S.owner=(d.ownerName&&TC.ownerFrom(d.ownerName))||d.owner||null;
   savedSettings=JSON.stringify(settingsObj());
   const rows=[];
   for(let from=0;;from+=1000){const {data,error}=await SB.from('transactions').select('id,date,description,amount,account,cat,inst,manual,source,bill').eq('user_id',UID).order('date',{ascending:false}).range(from,from+999);if(error)throw error;rows.push(...data);if(data.length<1000)break}
@@ -487,7 +487,10 @@ function cashLeft(ym){
   const fat=[];for(const n of Object.keys(S.cards)){const c=S.cards[n];if(!c||!c.close)continue;const k=c.due>c.close?ym:shiftYM(ym,-1),v=invoices(n).inv[k]||0;if(v<0.5)continue;
     const y=+ym.slice(0,4),m=+ym.slice(5)-1,due=ymd(y,m,Math.min(c.due,daysIn(y,m))),ky=+k.slice(0,4),km=+k.slice(5)-1,close=ymd(ky,km,Math.min(c.close,daysIn(ky,km)));
     const pago=S.txs.filter(t=>t.account===n&&t.cat==='Fatura do cartão'&&t.amount>0&&t.date>=close).reduce((a,t)=>a+t.amount,0);
-    fat.push({n,v:r2(v),due,pago:pago>=v-1,falta:r2(Math.max(0,v-pago))})}
+    fat.push({n,k,v:r2(v),due,close,id:n+'|'+k,pago:pago>=v-1||!!(S.paidInv||{})[n+'|'+k],falta:r2(Math.max(0,v-pago))})}
+  // o pagamento às vezes aparece antes na conta que pagou (ex.: XP) do que no cartão: casa pelo valor
+  const outs=S.txs.filter(t=>!S.cards[t.account]&&t.cat==='Fatura do cartão'&&t.amount<0).map(t=>({d:t.date,v:-t.amount,used:false}));
+  for(const f of fat.filter(f=>!f.pago).sort((a,b)=>b.v-a.v)){const o=outs.find(o=>!o.used&&o.d>=f.close&&Math.abs(o.v-f.v)<=Math.max(15,f.v*.05));if(o){o.used=true;f.pago=true;f.viaConta=true}}
   const ft=fat.reduce((a,f)=>a+(f.pago?0:f.falta),0);
   return{saldo:r2(saldo),bal,fat,ft:r2(ft),left:r2(saldo-ft)};
 }
@@ -1100,7 +1103,7 @@ async function aiCategorize(){
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
-  const el=e.target.closest('[data-plain],[data-rmacc],[data-rmaccok],[data-catsel],[data-catall],[data-catext],[data-inv],[data-invall],[data-yr],[data-pickm],[data-cp],[data-tv],[data-flow],[data-fc],[data-fcmore],[data-parc],[data-mvinv],[data-unsub],[data-bud],[data-bstep],[data-bset],[data-savebud],[data-rmbud],[data-pick],[data-ccolor],[data-setm],[data-act],[data-tab],[data-tx],[data-close],[data-ask],[data-savetx],[data-deltx],[data-mkcard],[data-uncard]');if(!el)return;
+  const el=e.target.closest('[data-plain],[data-rmacc],[data-rmaccok],[data-catsel],[data-catall],[data-catext],[data-inv],[data-invall],[data-yr],[data-pickm],[data-cp],[data-tv],[data-flow],[data-fc],[data-fcmore],[data-parc],[data-paidinv],[data-mvinv],[data-unsub],[data-bud],[data-bstep],[data-bset],[data-savebud],[data-rmbud],[data-pick],[data-ccolor],[data-setm],[data-act],[data-tab],[data-tx],[data-close],[data-ask],[data-savetx],[data-deltx],[data-mkcard],[data-uncard]');if(!el)return;
   if(el.dataset.close!==undefined&&e.target!==el&&el.classList.contains('ov'))return;
   const a=el.dataset.act;
   if(el.dataset.plain){const n=el.dataset.plain;S.notCard[n]=1;persist();render();toast('“'+n+'” ficou como conta comum.');return}
@@ -1120,6 +1123,7 @@ document.addEventListener('click',e=>{
   if(el.dataset.mvinv){const t=S.txs.find(x=>x.id===el.dataset.mvinv);if(!t)return;const c=S.cards[t.account],d=+el.dataset.dir;
     if(d===0){t.bill=t.moved.orig||null;delete t.moved}else{const k=shiftYM(invKey(t.date,c,t),d);if(!t.moved)t.moved={orig:t.bill||null};t.bill=c.due>c.close?k:shiftYM(k,1)}
     t.manual=true;persist();txSheet(t);render();toast('Fatura de '+ymLabel(invKey(t.date,c,t))+'.');return}
+  if(el.dataset.paidinv){const id=el.dataset.paidinv;S.paidInv=S.paidInv||{};if(S.paidInv[id])delete S.paidInv[id];else S.paidInv[id]=1;persist();render();document.querySelector('[data-act=sobra]')&&document.querySelector('[data-act=sobra]').click();return}
   if(el.dataset.parc!==undefined){const k=el.dataset.parc;S.parcOpen[k]=!S.parcOpen[k];render();return}
   if(el.dataset.fcmore!==undefined){S.fcOpen=!S.fcOpen;render();return}
   if(el.dataset.fc!==undefined){S.fc=S.fc===el.dataset.fc?'':el.dataset.fc;render();return}
@@ -1151,7 +1155,7 @@ document.addEventListener('click',e=>{
   if(a==='aicat')return aiCategorize();
   if(a==='ainames')return aiNames(el);
   if(a==='sobra'){const L=cashLeft(CUR);sheet(`<h3>Sobra depois das faturas</h3><p class="sub">Saldo das suas contas agora, menos as faturas que ainda vão vencer em ${ymLabel(CUR)}.</p>
-    <div class="brk">${L.bal.map(([a,v])=>`<div><span>Saldo ${esc(a)}</span><b>${brl(+v)}</b></div>`).join('')}${L.fat.map(f=>`<div><span>Fatura ${esc(f.n)} · vence ${f.due.slice(8)}/${f.due.slice(5,7)}${f.pago?' · paga ✓':''}</span><b>${f.pago?'<s style="color:var(--mute)">'+brl(f.v)+'</s>':'− '+brl(f.falta)}</b></div>`).join('')}<div class="tot"><span>Sobra</span><b style="${L.left<0?'color:var(--red)':''}">${brl(L.left)}</b></div></div>
+    <div class="brk">${L.bal.map(([a,v])=>`<div><span>Saldo ${esc(a)}</span><b>${brl(+v)}</b></div>`).join('')}${L.fat.map(f=>`<div><span>Fatura ${esc(f.n)} · vence ${f.due.slice(8)}/${f.due.slice(5,7)}${f.pago?' · paga ✓':''}${(S.paidInv||{})[f.id]||!f.pago?`<br><button class="lnk" data-paidinv="${esc(f.id)}">${(S.paidInv||{})[f.id]?'Desmarcar como paga':'Já paguei esta'}</button>`:''}</span><b>${f.pago?'<s style="color:var(--mute)">'+brl(f.v)+'</s>':'− '+brl(f.falta)}</b></div>`).join('')}<div class="tot"><span>Sobra</span><b style="${L.left<0?'color:var(--red)':''}">${brl(L.left)}</b></div></div>
     <p class="note">Saldos atualizados pelo banco ${ago(S.lastSync)}. Fatura fechada usa o valor oficial do banco quando ele manda; a aberta soma as compras, parcelas previstas e o que você lançou à mão.</p><div class="acts"><button class="btn ghost" data-close="1">Fechar</button></div>`);return}
   if(a==='toggleparc'){S.showParc=!S.showParc;render();return}
   if(a==='aiorg')return (async()=>{el.disabled=true;el.lastChild.textContent='Organizando…';await aiNames(null);if(S.txs.some(t=>t.cat==='Outros'))await aiCategorize();render()})();
