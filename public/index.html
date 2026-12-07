@@ -241,6 +241,9 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(9,9
 .f2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .kbtn{text-align:left;font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line)}
 .brk>div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}.brk>div span{color:var(--mute)}.brk .tot{border-bottom:0;font-size:17px}.brk .tot span{color:var(--ink);font-weight:700}
+.balbar{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;margin:14px 0 2px;padding:14px 16px;border-radius:18px;border:1px solid var(--line);background:var(--s1);color:var(--ink);text-align:left;font:inherit;cursor:pointer}
+.balbar>span:first-child{display:flex;flex-direction:column;gap:2px}.balbar small{color:var(--mute);font-size:13px}.balbar>span>b{font-size:24px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.balch{display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-size:13px;color:var(--mute)}.balch b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
 .parch{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;margin-top:20px;padding:14px 16px;min-height:56px;border-radius:14px;border:1px solid var(--line);background:var(--s2);color:var(--ink);text-align:left;cursor:pointer;font:inherit}
 .parch>span{display:flex;flex-direction:column;gap:2px}.parch b{font-size:16px}.parch svg{color:var(--mute);flex:none}
 .btn.icon-only{width:44px;min-width:44px;padding:0;justify-content:center}
@@ -600,7 +603,9 @@ function vInicio(){
   const top=Object.entries(s.mer).sort((a,b)=>b[1]-a[1])[0];
   const cards=Object.keys(S.cards).map(n=>{const I=invoices(n);return{n,open:I.inv[I.open]||0,due:S.cards[n].due}});
   const bal=Object.entries(S.balances);
-  return `<section class="hero">
+  const accs=bal.filter(([a])=>!S.cards[a]&&!(S.removedAcc||{})[a]).sort((a,b)=>(+b[1])-(+a[1])),saldoT=accs.reduce((x,[,v])=>x+(+v||0),0);
+  return `${accs.length?`<button class="balbar" data-act="sobra" aria-label="Saldo nas contas: ${brl(saldoT)}"><span><small>Saldo nas contas</small><b>${brl(saldoT)}</b></span><span class="balch">${accs.filter(([,v])=>Math.abs(+v)>=1).slice(0,3).map(([a,v])=>`<span>${esc(a.replace(/\s+conta\b/i,''))} <b>${brl0(+v)}</b></span>`).join('')}</span></button>`:''}
+  <section class="hero">
     <small>Gastos em ${ymLabel(ym)}</small>
     <div class="big">${brl(s.exp)}</div>
     ${diff!==null?`<span class="pill ${diff>0?'up':'down'}">${diff>0?'↑':'↓'} ${Math.abs(diff).toFixed(0)}% vs ${ymLabel(shiftYM(ym,-1),1)}</span>`:''}
