@@ -239,11 +239,11 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(9,9
 .parct .sw{flex:none;width:44px;height:26px;border-radius:99px;background:var(--line);position:relative;transition:background .2s}.parct .sw i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s}
 .parct[aria-pressed=true] .sw{background:var(--pos)}.parct[aria-pressed=true] .sw i{transform:translateX(18px)}
 .f2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.kbtn{text-align:left;font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line)}
+.kbtn{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;text-align:left;font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line)}
 .brk>div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}.brk>div span{color:var(--mute)}.brk .tot{border-bottom:0;font-size:17px}.brk .tot span{color:var(--ink);font-weight:700}
-.balbar{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;margin:14px 0 2px;padding:14px 16px;border-radius:18px;border:1px solid var(--line);background:var(--s1);color:var(--ink);text-align:left;font:inherit;cursor:pointer}
-.balbar>span:first-child{display:flex;flex-direction:column;gap:2px}.balbar small{color:var(--mute);font-size:13px}.balbar>span>b{font-size:24px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
-.balch{display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-size:13px;color:var(--mute)}.balch b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.balhero{display:block;width:100%;padding:0;margin:0;border:0;background:none;color:inherit;text-align:left;font:inherit;cursor:pointer}
+.balch{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:14px;color:var(--mute)}.balch b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.kdiff{display:block;margin-top:4px;font-size:12px;font-weight:700;white-space:nowrap}.kdiff.down{color:var(--pos)}.kdiff.up{color:var(--red)}
 .parch{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;margin-top:20px;padding:14px 16px;min-height:56px;border-radius:14px;border:1px solid var(--line);background:var(--s2);color:var(--ink);text-align:left;cursor:pointer;font:inherit}
 .parch>span{display:flex;flex-direction:column;gap:2px}.parch b{font-size:16px}.parch svg{color:var(--mute);flex:none}
 .btn.icon-only{width:44px;min-width:44px;padding:0;justify-content:center}
@@ -593,9 +593,6 @@ function vInicio(){
   const ym=CUR,s=stats(ym);PARC_AS=ym;const p=stats(shiftYM(ym,-1));PARC_AS=null;
   const diff=p.exp?((s.exp-p.exp)/p.exp*100):null;
   const isCur=ym===CUR,[y,m]=ym.split('-').map(Number);
-  // ritmo: projeta só o gasto do dia a dia; parcelas e assinaturas entram uma vez (não se repetem todo dia)
-  let fixo=0;if(isCur){const sk=subKeys();for(const t of parcOn(ym)?S.txs.concat(projTxs()):S.txs){if(t.date.slice(0,7)!==ym||!counted(t)||t.amount>=0)continue;if(t.inst||t.proj||sk.has(normKey(t.desc)))fixo+=-t.amount}}
-  const pace=isCur&&now.getDate()>3?fixo+Math.max(0,s.exp-fixo)/now.getDate()*daysIn(y,m-1):0;
   const alerts=budgetState(ym).filter(b=>b.p>=.8);
   let cats=Object.entries(s.cat).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
   if(cats.length>7){const o={};cats.forEach(([c,v],i)=>{const k=i<6?c:'Outros';o[k]=(o[k]||0)+v});cats=Object.entries(o).sort((a,b)=>b[1]-a[1])}
@@ -604,15 +601,15 @@ function vInicio(){
   const cards=Object.keys(S.cards).map(n=>{const I=invoices(n);return{n,open:I.inv[I.open]||0,due:S.cards[n].due}});
   const bal=Object.entries(S.balances);
   const accs=bal.filter(([a])=>!S.cards[a]&&!(S.removedAcc||{})[a]).sort((a,b)=>(+b[1])-(+a[1])),saldoT=accs.reduce((x,[,v])=>x+(+v||0),0);
-  return `${accs.length?`<button class="balbar" data-act="sobra" aria-label="Saldo nas contas: ${brl(saldoT)}"><span><small>Saldo nas contas</small><b>${brl(saldoT)}</b></span><span class="balch">${accs.filter(([,v])=>Math.abs(+v)>=1).slice(0,3).map(([a,v])=>`<span>${esc(a.replace(/\s+conta\b/i,''))} <b>${brl0(+v)}</b></span>`).join('')}</span></button>`:''}
-  <section class="hero">
-    <small>Gastos em ${ymLabel(ym)}</small>
-    <div class="big">${brl(s.exp)}</div>
-    ${diff!==null?`<span class="pill ${diff>0?'up':'down'}">${diff>0?'↑':'↓'} ${Math.abs(diff).toFixed(0)}% vs ${ymLabel(shiftYM(ym,-1),1)}</span>`:''}
+  const shown=accs.filter(([,v])=>Math.abs(+v)>=1).slice(0,3);
+  return `<section class="hero">
+    <button class="balhero" data-act="sobra" aria-label="Saldo nas contas: ${brl(saldoT)}. Toque para ver o detalhe."><small>Saldo nas contas</small>
+    <div class="big">${brl(saldoT)}</div>
+    ${shown.length?`<div class="balch">${shown.map(([a,v])=>`<span>${esc(a.replace(/\s+conta\b/i,''))} <b>${brl0(+v)}</b></span>`).join('')}</div>`:''}</button>
     <div class="kpis">
       <div class="kpi"><small>Receitas</small><b>${brl0(s.inc)}</b></div>
-      ${(()=>{const L=cashLeft(ym);return `<button class="kpi kbtn" data-act="sobra"><small>Sobra após faturas</small><b class="${L.left<0?'':'pos'}" style="${L.left<0?'color:var(--red)':''}">${brl0(L.left)}</b></button>`})()}
-      <div class="kpi"><small>${pace?'Ritmo do mês':'Média por dia'}</small><b>${pace?brl0(pace):brl0(s.exp/daysIn(y,m-1))}</b></div>
+      ${(()=>{const L=cashLeft(ym);return `<button class="kpi kbtn" data-act="sobra"><small>Sobra</small><b class="${L.left<0?'':'pos'}" style="${L.left<0?'color:var(--red)':''}">${brl0(L.left)}</b><span class="kdiff" style="color:var(--mute);font-weight:500">após faturas</span></button>`})()}
+      <div class="kpi"><small>Gastos ${ymLabel(ym,1)}</small><b>${brl0(s.exp)}</b>${diff!==null?`<span class="kdiff ${diff>0?'up':'down'}">${diff>0?'↑':'↓'} ${Math.abs(diff).toFixed(0)}% vs ${ymLabel(shiftYM(ym,-1),1)}</span>`:''}</div>
     </div>
   </section>
   <section class="panel"><h2>Gasto acumulado</h2><p class="sub">Dia a dia, comparado com ${ymLabel(shiftYM(ym,-1),1)}</p>
