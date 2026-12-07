@@ -489,7 +489,8 @@ function cashLeft(ym){
     const pago=S.txs.filter(t=>t.account===n&&t.cat==='Fatura do cartão'&&t.amount>0&&t.date>=close).reduce((a,t)=>a+t.amount,0);
     fat.push({n,k,v:r2(v),due,close,id:n+'|'+k,pago:pago>=v-1||!!(S.paidInv||{})[n+'|'+k],falta:r2(Math.max(0,v-pago))})}
   // o pagamento às vezes aparece antes na conta que pagou (ex.: XP) do que no cartão: casa pelo valor
-  const outs=S.txs.filter(t=>!S.cards[t.account]&&t.cat==='Fatura do cartão'&&t.amount<0).map(t=>({d:t.date,v:-t.amount,used:false}));
+  // também vale Pix pra você mesmo com o valor da fatura (ex.: tirou da XP pra pagar pelo Nubank), antes do outro banco atualizar
+  const outs=S.txs.filter(t=>!S.cards[t.account]&&(t.cat==='Fatura do cartão'||t.cat==='Entre contas')&&t.amount<0).map(t=>({d:t.date,v:-t.amount,used:false,pri:t.cat==='Fatura do cartão'?0:1})).sort((a,b)=>a.pri-b.pri);
   for(const f of fat.filter(f=>!f.pago).sort((a,b)=>b.v-a.v)){const o=outs.find(o=>!o.used&&o.d>=f.close&&Math.abs(o.v-f.v)<=Math.max(15,f.v*.05));if(o){o.used=true;f.pago=true;f.viaConta=true}}
   const ft=fat.reduce((a,f)=>a+(f.pago?0:f.falta),0);
   return{saldo:r2(saldo),bal,fat,ft:r2(ft),left:r2(saldo-ft)};
