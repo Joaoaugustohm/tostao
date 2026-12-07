@@ -244,6 +244,8 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(9,9
 .balhero{display:block;width:100%;padding:0;margin:0;border:0;background:none;color:inherit;text-align:left;font:inherit;cursor:pointer}
 .balch{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:14px;color:var(--mute)}.balch b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
 .kdiff{display:block;margin-top:4px;font-size:12px;font-weight:700;white-space:nowrap}.kdiff.down{color:var(--pos)}.kdiff.up{color:var(--red)}
+.introw{display:flex;width:100%;align-items:center;gap:12px;padding:12px 0;border:0;border-top:1px dashed var(--line);background:none;color:var(--mute);font:inherit;text-align:left;cursor:pointer}
+.introw>span:nth-child(2){flex:1;display:flex;flex-direction:column;gap:2px;font-size:14px}.introw small{font-size:12px;opacity:.8}.introw .chev{font-size:13px;font-weight:600;color:var(--ink)}.introw .ico{opacity:.7}
 .parch{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;margin-top:20px;padding:14px 16px;min-height:56px;border-radius:14px;border:1px solid var(--line);background:var(--s2);color:var(--ink);text-align:left;cursor:pointer;font:inherit}
 .parch>span{display:flex;flex-direction:column;gap:2px}.parch b{font-size:16px}.parch svg{color:var(--mute);flex:none}
 .btn.icon-only{width:44px;min-width:44px;padding:0;justify-content:center}
@@ -733,13 +735,17 @@ function vTransacoes(){
   if(!list.length)return h+'<section class="panel"><p class="empty">Nada por aqui com esses filtros.</p></section>';
   const days={};for(const t of list)(days[t.date]||(days[t.date]=[])).push(t);
   h+='<section class="panel txp">';
-  for(const [d,arr] of Object.entries(days)){
-    const tot=arr.reduce((a,t)=>a+t.amount,0);
-    h+=`<div class="day"><span>${relDay(d)}</span><span class="num">${brl(tot)}</span></div>`;
-    for(const t of arr){
+  const INTC=new Set(['Fatura do cartão','Entre contas']),groupInt=!INTC.has(S.fc);
+  for(const [d,all] of Object.entries(days)){
+    // movimentações entre contas e pagamentos de fatura: viram uma linha só no dia (não são gasto nem receita)
+    const ints=groupInt?all.filter(t=>INTC.has(t.cat)):[],arr=groupInt?all.filter(t=>!INTC.has(t.cat)):all;
+    const tot=arr.reduce((a,t)=>a+t.amount,0),open=!!(S.intOpen||{})[d];
+    h+=`<div class="day"><span>${relDay(d)}</span><span class="num">${arr.length?brl(tot):''}</span></div>`;
+    for(const t of arr.concat(open?ints:[])){
       const sub=sk.has(normKey(t.desc));
       h+=`<button class="tx" data-tx="${esc(t.id)}"><span class="ico" style="--c:${CATS[t.cat]||'#6b6e75'}">${icon(t.cat)}</span><span><div class="d">${esc(dn(t.desc))}</div><div class="m">${esc(t.cat)} · ${esc(t.account)}</div>${t.inst||sub?`<div class="tags">${t.inst?`<span class="tag">${t.inst.n}/${t.inst.of}</span>`:''}${t.proj?'<span class="tag">Prevista</span>':''}${sub?'<span class="tag sub">Assinatura</span>':''}</div>`:''}</span><span class="num amt ${t.amount>0?'pos':''}">${t.amount>0?'+ ':''}${brl(Math.abs(t.amount))}</span></button>`;
     }
+    if(ints.length)h+=`<button class="introw" data-intday="${d}" aria-expanded="${open}"><span class="ico" style="--c:#4b5563">${icon('Entre contas')}</span><span>${ints.length} ${ints.length>1?'movimentações':'movimentação'} entre contas e faturas<small>Não contam como gasto nem receita</small></span><span class="chev">${open?'Ocultar':'Ver'}</span></button>`;
   }
   return h+'</section>';
 }
@@ -1108,7 +1114,7 @@ async function aiCategorize(){
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
-  const el=e.target.closest('[data-plain],[data-rmacc],[data-rmaccok],[data-catsel],[data-catall],[data-catext],[data-inv],[data-invall],[data-yr],[data-pickm],[data-cp],[data-tv],[data-flow],[data-fc],[data-fcmore],[data-parc],[data-paidinv],[data-mvinv],[data-unsub],[data-bud],[data-bstep],[data-bset],[data-savebud],[data-rmbud],[data-pick],[data-ccolor],[data-setm],[data-act],[data-tab],[data-tx],[data-close],[data-ask],[data-savetx],[data-deltx],[data-mkcard],[data-uncard]');if(!el)return;
+  const el=e.target.closest('[data-plain],[data-rmacc],[data-rmaccok],[data-catsel],[data-catall],[data-catext],[data-inv],[data-invall],[data-yr],[data-pickm],[data-cp],[data-tv],[data-flow],[data-fc],[data-fcmore],[data-parc],[data-intday],[data-paidinv],[data-mvinv],[data-unsub],[data-bud],[data-bstep],[data-bset],[data-savebud],[data-rmbud],[data-pick],[data-ccolor],[data-setm],[data-act],[data-tab],[data-tx],[data-close],[data-ask],[data-savetx],[data-deltx],[data-mkcard],[data-uncard]');if(!el)return;
   if(el.dataset.close!==undefined&&e.target!==el&&el.classList.contains('ov'))return;
   const a=el.dataset.act;
   if(el.dataset.plain){const n=el.dataset.plain;S.notCard[n]=1;persist();render();toast('“'+n+'” ficou como conta comum.');return}
@@ -1129,6 +1135,7 @@ document.addEventListener('click',e=>{
     if(d===0){t.bill=t.moved.orig||null;delete t.moved}else{const k=shiftYM(invKey(t.date,c,t),d);if(!t.moved)t.moved={orig:t.bill||null};t.bill=c.due>c.close?k:shiftYM(k,1)}
     t.manual=true;persist();txSheet(t);render();toast('Fatura de '+ymLabel(invKey(t.date,c,t))+'.');return}
   if(el.dataset.paidinv){const id=el.dataset.paidinv;S.paidInv=S.paidInv||{};if(S.paidInv[id])delete S.paidInv[id];else S.paidInv[id]=1;persist();render();document.querySelector('[data-act=sobra]')&&document.querySelector('[data-act=sobra]').click();return}
+  if(el.dataset.intday){S.intOpen=S.intOpen||{};S.intOpen[el.dataset.intday]=!S.intOpen[el.dataset.intday];render();return}
   if(el.dataset.parc!==undefined){const k=el.dataset.parc;S.parcOpen[k]=!S.parcOpen[k];render();return}
   if(el.dataset.fcmore!==undefined){S.fcOpen=!S.fcOpen;render();return}
   if(el.dataset.fc!==undefined){S.fc=S.fc===el.dataset.fc?'':el.dataset.fc;render();return}
