@@ -238,6 +238,7 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(9,9
 .parct>span:first-child{display:flex;flex-direction:column;gap:2px}.parct b{font-size:15px}
 .parct .sw{flex:none;width:44px;height:26px;border-radius:99px;background:var(--line);position:relative;transition:background .2s}.parct .sw i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s}
 .parct[aria-pressed=true] .sw{background:var(--pos)}.parct[aria-pressed=true] .sw i{transform:translateX(18px)}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .parch{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;margin-top:20px;padding:14px 16px;min-height:56px;border-radius:14px;border:1px solid var(--line);background:var(--s2);color:var(--ink);text-align:left;cursor:pointer;font:inherit}
 .parch>span{display:flex;flex-direction:column;gap:2px}.parch b{font-size:16px}.parch svg{color:var(--mute);flex:none}
 .btn.icon-only{width:44px;min-width:44px;padding:0;justify-content:center}
@@ -931,15 +932,26 @@ function importSheet(){
   <hr style="border:0;border-top:1px solid var(--line);margin:20px 0"><p class="note">Última sincronização com os bancos: ${ago(S.lastSync)}</p><div class="acts"><button class="btn" data-act="sync">Sincronizar agora</button><button class="btn ghost" data-act="logout">Sair da conta</button></div>`);
 }
 function addSheet(){
-  const accs=[...new Set(S.txs.map(t=>t.account))];
+  const cards=Object.keys(S.cards),others=[...new Set([...Object.keys(S.balances||{}),...S.txs.map(t=>t.account)])].filter(a=>!S.cards[a]).sort();
+  const first=cards[0]||others[0]||'Carteira';
   sheet(`<h3>Lançar transação</h3>
   <label class="f">Descrição<input id="ndesc" placeholder="Ex.: Feira de domingo"></label>
   <label class="f">Valor (R$)<input id="nval" inputmode="decimal" placeholder="45,90"></label>
   <label class="chk"><input type="checkbox" id="ninc"> É uma entrada (receita)</label>
   <label class="f">Data<input id="ndate" type="date" value="${TODAY}"></label>
-  <label class="f">Conta<input id="nacc" list="naccl" value="${esc(accs[0]||'Carteira')}"><datalist id="naccl">${accs.map(a=>`<option value="${esc(a)}">`).join('')}</datalist></label>
+  <label class="f">Conta ou cartão<select id="nacc">${cards.length?`<optgroup label="Cartões">${cards.map(a=>`<option>${esc(a)}</option>`).join('')}</optgroup>`:''}${others.length?`<optgroup label="Contas">${others.map(a=>`<option>${esc(a)}</option>`).join('')}</optgroup>`:''}<option value="__new">Outra…</option></select></label>
+  <label class="f" id="naccnewl" hidden>Nome da nova conta<input id="naccnew" placeholder="Ex.: Carteira"></label>
+  <div id="ncardf"${S.cards[first]?'':' hidden'}>
+    <div class="f2"><label class="f">Parcela (opcional)<input id="nparn" inputmode="numeric" placeholder="21"></label><label class="f">de<input id="nparof" inputmode="numeric" placeholder="21"></label></div>
+    <label class="f">Fatura<select id="nbill"></select></label>
+  </div>
   <label class="f">Categoria<select id="ncat"><option value="">Automática</option>${CATN.map(c=>`<option>${esc(c)}</option>`).join('')}</select></label>
   <div class="acts"><button class="btn pri" data-act="saveadd">Salvar</button><button class="btn ghost" data-close="1">Cancelar</button></div>`);
+  const sel=document.getElementById('nacc'),dt=document.getElementById('ndate');
+  const upd=()=>{const a=sel.value,c=S.cards[a];document.getElementById('naccnewl').hidden=a!=='__new';document.getElementById('ncardf').hidden=!c;
+    if(c){const k=invKey(dt.value||TODAY,c),open=invoices(a).open,opts=[];for(let i=-3;i<=12;i++){const kk=shiftYM(open,i);opts.push(kk)}
+      document.getElementById('nbill').innerHTML=`<option value="">Automática (${ymLabel(k)})</option>`+opts.map(kk=>`<option value="${kk}">${ymLabel(kk)}${kk===open?' · aberta':''}</option>`).join('')}};
+  sel.addEventListener('change',upd);dt.addEventListener('change',upd);upd();
 }
 
 /* ---------- parsing ---------- */
@@ -1132,8 +1144,11 @@ document.addEventListener('click',e=>{
   if(a==='saveadd'){const desc=document.getElementById('ndesc').value.trim()||'Lançamento',v=Math.abs(num(document.getElementById('nval').value));
     if(!v){toast('Informe o valor.');return}
     if(S.demo){S.txs=[];S.cards={};S.balances={};S.demo=false;if(S.budgetsDemo){S.budgets={};S.budgetsDemo=false}}
-    const amt=document.getElementById('ninc').checked?v:-v,acc=document.getElementById('nacc').value.trim()||'Carteira',d=document.getElementById('ndate').value||TODAY,c=document.getElementById('ncat').value;
+    const sv=document.getElementById('nacc').value,acc=(sv==='__new'?document.getElementById('naccnew').value.trim():sv)||'Carteira';
+    const amt=document.getElementById('ninc').checked?v:-v,d=document.getElementById('ndate').value||TODAY,c=document.getElementById('ncat').value;
     const t={id:'m'+Date.now().toString(36),date:d,desc,amount:r2(amt),account:acc,cat:c||catOf(desc,amt)};if(c)t.manual=true;
+    const card=S.cards[acc];if(card){const pn=parseInt(document.getElementById('nparn').value),po=parseInt(document.getElementById('nparof').value),bk2=document.getElementById('nbill').value;
+      if(pn>0&&po>=pn)t.inst={n:pn,of:po};if(bk2){t.bill=card.due>card.close?bk2:shiftYM(bk2,1);t.manual=true;t.moved={orig:null}}}
     ingest([t]);S.month=d.slice(0,7);closeSheet();persist();render();toast('Transação lançada.');return}
   if(a==='suggest'){S.budgetsDemo=false;for(const c of CATN){if(c==='Receitas'||EXCL.has(c))continue;const avg=[1,2,3].map(k=>stats(shiftYM(S.month,-k)).cat[c]||0).reduce((x,y)=>x+y,0)/3;if(avg>20)S.budgets[c]=Math.ceil(avg/50)*50}persist();render();toast('Limites sugeridos. Ajuste à vontade.');return}
   if(a==='wipe'){sheet(`<h3>Apagar todos os dados?</h3><p>Isso remove ${S.txs.length} transações, orçamentos e regras salvas. Não dá para desfazer.</p><div class="acts"><button class="btn pri" data-act="wipeok" style="background:var(--red);border-color:var(--red)">Apagar tudo</button><button class="btn ghost" data-close="1">Cancelar</button></div>`);return}
