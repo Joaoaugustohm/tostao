@@ -589,7 +589,9 @@ function vInicio(){
   const ym=CUR,s=stats(ym);PARC_AS=ym;const p=stats(shiftYM(ym,-1));PARC_AS=null;
   const diff=p.exp?((s.exp-p.exp)/p.exp*100):null;
   const isCur=ym===CUR,[y,m]=ym.split('-').map(Number);
-  const pace=isCur&&now.getDate()>3?s.exp/now.getDate()*daysIn(y,m-1):0;
+  // ritmo: projeta só o gasto do dia a dia; parcelas e assinaturas entram uma vez (não se repetem todo dia)
+  let fixo=0;if(isCur){const sk=subKeys();for(const t of parcOn(ym)?S.txs.concat(projTxs()):S.txs){if(t.date.slice(0,7)!==ym||!counted(t)||t.amount>=0)continue;if(t.inst||t.proj||sk.has(normKey(t.desc)))fixo+=-t.amount}}
+  const pace=isCur&&now.getDate()>3?fixo+Math.max(0,s.exp-fixo)/now.getDate()*daysIn(y,m-1):0;
   const alerts=budgetState(ym).filter(b=>b.p>=.8);
   let cats=Object.entries(s.cat).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
   if(cats.length>7){const o={};cats.forEach(([c,v],i)=>{const k=i<6?c:'Outros';o[k]=(o[k]||0)+v});cats=Object.entries(o).sort((a,b)=>b[1]-a[1])}
