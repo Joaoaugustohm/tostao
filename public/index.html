@@ -239,6 +239,8 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(9,9
 .parct .sw{flex:none;width:44px;height:26px;border-radius:99px;background:var(--line);position:relative;transition:background .2s}.parct .sw i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s}
 .parct[aria-pressed=true] .sw{background:var(--pos)}.parct[aria-pressed=true] .sw i{transform:translateX(18px)}
 .f2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kbtn{text-align:left;font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line)}
+.brk>div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}.brk>div span{color:var(--mute)}.brk .tot{border-bottom:0;font-size:17px}.brk .tot span{color:var(--ink);font-weight:700}
 .parch{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;margin-top:20px;padding:14px 16px;min-height:56px;border-radius:14px;border:1px solid var(--line);background:var(--s2);color:var(--ink);text-align:left;cursor:pointer;font:inherit}
 .parch>span{display:flex;flex-direction:column;gap:2px}.parch b{font-size:16px}.parch svg{color:var(--mute);flex:none}
 .btn.icon-only{width:44px;min-width:44px;padding:0;justify-content:center}
@@ -479,6 +481,16 @@ async function aiCall(input,opts={}){
 aiCall.json=async(input,opts={})=>{let r;for(let i=0;;i++){try{r=await aiCall(input+'\n\nResponda somente com um objeto JSON válido, sem texto antes ou depois.',opts);break}catch(e){if(e&&e.code==='rate_limited'&&i<3){toast('IA ocupada, tentando de novo…');await new Promise(z=>setTimeout(z,15000*(i+1)));continue}throw e}}const m=String(r.text).match(/\{[\s\S]*\}/);return m?JSON.parse(m[0]):{}};
 
 /* ---------- numbers ---------- */
+// Sobra: quanto fica nas contas depois de pagar as faturas que ainda vencem neste mês
+function cashLeft(ym){
+  const bal=Object.entries(S.balances||{}).filter(([a])=>!S.cards[a]&&!(S.removedAcc||{})[a]),saldo=bal.reduce((x,[,v])=>x+(+v||0),0);
+  const fat=[];for(const n of Object.keys(S.cards)){const c=S.cards[n];if(!c||!c.close)continue;const k=c.due>c.close?ym:shiftYM(ym,-1),v=invoices(n).inv[k]||0;if(v<0.5)continue;
+    const y=+ym.slice(0,4),m=+ym.slice(5)-1,due=ymd(y,m,Math.min(c.due,daysIn(y,m))),ky=+k.slice(0,4),km=+k.slice(5)-1,close=ymd(ky,km,Math.min(c.close,daysIn(ky,km)));
+    const pago=S.txs.filter(t=>t.account===n&&t.cat==='Fatura do cartão'&&t.amount>0&&t.date>=close).reduce((a,t)=>a+t.amount,0);
+    fat.push({n,v:r2(v),due,pago:pago>=v-1,falta:r2(Math.max(0,v-pago))})}
+  const ft=fat.reduce((a,f)=>a+(f.pago?0:f.falta),0);
+  return{saldo:r2(saldo),bal,fat,ft:r2(ft),left:r2(saldo-ft)};
+}
 function stats(ym){
   let inc=0,exp=0;const cat={},mer={};
   for(const t of parcOn(ym)?S.txs.concat(projTxs()):S.txs){
@@ -588,7 +600,7 @@ function vInicio(){
     ${diff!==null?`<span class="pill ${diff>0?'up':'down'}">${diff>0?'↑':'↓'} ${Math.abs(diff).toFixed(0)}% vs ${ymLabel(shiftYM(ym,-1),1)}</span>`:''}
     <div class="kpis">
       <div class="kpi"><small>Receitas</small><b>${brl0(s.inc)}</b></div>
-      <div class="kpi"><small>Sobra</small><b class="${s.inc-s.exp<0?'':'pos'}" style="${s.inc-s.exp<0?'color:var(--red)':''}">${brl0(s.inc-s.exp)}</b></div>
+      ${(()=>{const L=cashLeft(ym);return `<button class="kpi kbtn" data-act="sobra"><small>Sobra após faturas</small><b class="${L.left<0?'':'pos'}" style="${L.left<0?'color:var(--red)':''}">${brl0(L.left)}</b></button>`})()}
       <div class="kpi"><small>${pace?'Ritmo do mês':'Média por dia'}</small><b>${pace?brl0(pace):brl0(s.exp/daysIn(y,m-1))}</b></div>
     </div>
   </section>
@@ -1138,6 +1150,9 @@ document.addEventListener('click',e=>{
   if(a==='addtx')return addSheet();
   if(a==='aicat')return aiCategorize();
   if(a==='ainames')return aiNames(el);
+  if(a==='sobra'){const L=cashLeft(CUR);sheet(`<h3>Sobra depois das faturas</h3><p class="sub">Saldo das suas contas agora, menos as faturas que ainda vão vencer em ${ymLabel(CUR)}.</p>
+    <div class="brk">${L.bal.map(([a,v])=>`<div><span>Saldo ${esc(a)}</span><b>${brl(+v)}</b></div>`).join('')}${L.fat.map(f=>`<div><span>Fatura ${esc(f.n)} · vence ${f.due.slice(8)}/${f.due.slice(5,7)}${f.pago?' · paga ✓':''}</span><b>${f.pago?'<s style="color:var(--mute)">'+brl(f.v)+'</s>':'− '+brl(f.falta)}</b></div>`).join('')}<div class="tot"><span>Sobra</span><b style="${L.left<0?'color:var(--red)':''}">${brl(L.left)}</b></div></div>
+    <p class="note">Saldos atualizados pelo banco ${ago(S.lastSync)}. Fatura fechada usa o valor oficial do banco quando ele manda; a aberta soma as compras, parcelas previstas e o que você lançou à mão.</p><div class="acts"><button class="btn ghost" data-close="1">Fechar</button></div>`);return}
   if(a==='toggleparc'){S.showParc=!S.showParc;render();return}
   if(a==='aiorg')return (async()=>{el.disabled=true;el.lastChild.textContent='Organizando…';await aiNames(null);if(S.txs.some(t=>t.cat==='Outros'))await aiCategorize();render()})();
   if(a==='clearchat'){S.chat=[];S.chatMsgs=[];render();return}
