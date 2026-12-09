@@ -578,7 +578,8 @@ function projTxs(){ // parcelas da fatura aberta que o banco ainda não lançou,
 }
 const laterParc=t=>t.inst&&t.inst.n>=2&&t.amount<0; // parcela de compra antiga (2ª em diante)
 let PARC_AS=null; // comparação entre meses: usa a mesma regra de parcelas do mês atual
-const parcOn=ym=>S.showParc||(PARC_AS||ym)<TODAY.slice(0,7); // meses que já passaram: parcelas sempre contam
+let PARC_FORCE=null; // true/false força incluir ou não parcelas (Início)
+const parcOn=ym=>PARC_FORCE!==null?PARC_FORCE:(S.showParc||(PARC_AS||ym)<TODAY.slice(0,7)); // meses que já passaram: parcelas sempre contam
 const skipParc=t=>!parcOn(t.date.slice(0,7))&&laterParc(t);
 const counted=t=>!skipParc(t)&&!EXCL.has(t.cat)&&!(t.amount>0&&(t.cat==='Receitas'||t.cat==='Transferências'));
 function cumul(ym){
@@ -606,7 +607,8 @@ function catDetail(ym){
 }
 
 function vInicio(){
-  const ym=CUR,s=stats(ym);PARC_AS=ym;const p=stats(shiftYM(ym,-1));PARC_AS=null;
+  const ym=CUR,s=stats(ym);PARC_FORCE=false;const nw=stats(ym),pn=stats(shiftYM(ym,-1));PARC_FORCE=true;const wp=stats(ym);PARC_FORCE=null;PARC_AS=ym;const p=stats(shiftYM(ym,-1));PARC_AS=null;
+  const parcM=r2(wp.exp-nw.exp),dNew=pn.exp?((nw.exp-pn.exp)/pn.exp*100):null;
   const diff=p.exp?((s.exp-p.exp)/p.exp*100):null;
   const isCur=ym===CUR,[y,m]=ym.split('-').map(Number);
   const alerts=budgetState(ym).filter(b=>b.p>=.8);
@@ -625,7 +627,7 @@ function vInicio(){
     <div class="kpis">
       <div class="kpi"><small>Receitas</small><b>${brl0(s.inc)}</b></div>
       ${(()=>{const L=cashLeft(ym);return `<button class="kpi kbtn" data-act="sobra"><small>Sobra</small><b class="${L.left<0?'':'pos'}" style="${L.left<0?'color:var(--red)':''}">${brl0(L.left)}</b><span class="kdiff" style="color:var(--mute);font-weight:500">após faturas</span></button>`})()}
-      <div class="kpi"><small>Gastos ${ymLabel(ym,1)}</small><b>${brl0(s.exp)}</b>${diff!==null?`<span class="kdiff ${diff>0?'up':'down'}">${diff>0?'↑':'↓'} ${Math.abs(diff).toFixed(0)}% vs ${ymLabel(shiftYM(ym,-1),1)}</span>`:''}</div>
+      <div class="kpi"><small>Gastos ${ymLabel(ym,1)}</small><b>${brl0(nw.exp)}</b>${parcM>0.5?`<span class="kdiff" style="color:var(--mute);font-weight:500">+ ${brl0(parcM)} parcelas</span>`:dNew!==null?`<span class="kdiff ${dNew>0?'up':'down'}">${dNew>0?'↑':'↓'} ${Math.abs(dNew).toFixed(0)}% vs ${ymLabel(shiftYM(ym,-1),1)}</span>`:''}</div>
     </div>
   </section>
   ${(()=>{const F=billsToPay();return F.list.length?`<section class="panel"><div class="fhead"><div><h2>Faturas a pagar</h2><p class="sub">Próxima fatura de cada cartão</p></div><b class="ftot">${brl(F.total)}</b></div>
