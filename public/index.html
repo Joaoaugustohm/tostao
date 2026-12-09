@@ -634,12 +634,12 @@ function vInicio(){
       <div class="kpi"><small>Gastos ${ymLabel(ym,1)}</small><b>${brl0(nw.exp)}</b>${parcM>0.5?`<span class="kdiff" style="color:var(--mute);font-weight:500">+ ${brl0(parcM)} parcelas</span>`:dNew!==null?`<span class="kdiff ${dNew>0?'up':'down'}">${dNew>0?'↑':'↓'} ${Math.abs(dNew).toFixed(0)}% vs ${ymLabel(shiftYM(ym,-1),1)}</span>`:''}</div>
     </div>
   </section>
-  <div class="carousel" id="hcar">${(()=>{const F=billsToPay();return F.list.length?`<section class="panel slide"><div class="fhead"><div><h2>Faturas a pagar</h2><p class="sub">Próxima fatura de cada cartão</p></div><b class="ftot">${brl(F.total)}</b></div>
-    ${F.list.map(f=>`<button class="frow" data-tab="cartoes"><i style="background:${cardColor(f.n)[0]}"></i><span>${esc(f.n)}<small>${f.st} · vence ${f.due.slice(8)}/${f.due.slice(5,7)}</small></span><b>${brl(f.v)}</b></button>`).join('')}</section>`:''})()}
-  <section class="panel slide"><h2>Gasto acumulado</h2><p class="sub">Dia a dia, comparado com ${ymLabel(shiftYM(ym,-1),1)}</p>
+  <div class="carousel" id="hcar"><section class="panel slide"><h2>Gasto acumulado</h2><p class="sub">Dia a dia, comparado com ${ymLabel(shiftYM(ym,-1),1)}</p>
     <div class="fig" data-chart="cum"></div>
     <div class="legend"><span><i style="background:var(--ac)"></i>${ymLabel(ym,1)}</span><span><i class="dash"></i>${ymLabel(shiftYM(ym,-1),1)}</span></div>
-  </section></div>
+  </section>
+  ${(()=>{const F=billsToPay();return F.list.length?`<section class="panel slide"><div class="fhead"><div><h2>Faturas a pagar</h2><p class="sub">Próxima fatura de cada cartão</p></div><b class="ftot">${brl(F.total)}</b></div>
+    ${F.list.map(f=>`<button class="frow" data-tab="cartoes"><i style="background:${cardColor(f.n)[0]}"></i><span>${esc(f.n)}<small>${f.st} · vence ${f.due.slice(8)}/${f.due.slice(5,7)}</small></span><b>${brl(f.v)}</b></button>`).join('')}</section>`:''})()}</div>
   ${billsToPay().list.length?`<div class="cdots" id="hdots"><i class="on"></i><i></i></div>`:''}
   ${alerts.length?`<section class="alert"><h3>Atenção aos orçamentos</h3>${alerts.map(b=>`<p>${b.p>=1?'Estourou':'Perto do limite'}: <b>${esc(b.c)}</b>, ${brl0(b.v)} de ${brl0(b.l)} (${Math.round(b.p*100)}%)</p>`).join('')}</section>`:''}
   <div class="grid two">
