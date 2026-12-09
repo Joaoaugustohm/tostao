@@ -249,6 +249,10 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(9,9
 .fhead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.ftot{font-size:22px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .frow{display:flex;width:100%;align-items:center;gap:12px;padding:12px 0;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .frow i{width:10px;height:28px;border-radius:4px;flex:none}.frow span{flex:1;display:flex;flex-direction:column;gap:2px;font-weight:600}.frow small{color:var(--mute);font-weight:500;font-size:13px}.frow b{font-variant-numeric:tabular-nums}
+.carousel{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:0 calc(-1*max(4vw,14px));padding:0 max(4vw,14px)}
+.carousel::-webkit-scrollbar{display:none}.carousel>.slide{flex:0 0 100%;scroll-snap-align:center;margin:0;min-width:0}
+.cdots{display:flex;justify-content:center;gap:6px;margin:10px 0 4px}.cdots i{width:6px;height:6px;border-radius:9px;background:var(--line);transition:.2s}.cdots i.on{width:18px;background:var(--ink)}
+@media (min-width:900px){.carousel{overflow:visible;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr}.cdots{display:none}}
 .parch{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;margin-top:20px;padding:14px 16px;min-height:56px;border-radius:14px;border:1px solid var(--line);background:var(--s2);color:var(--ink);text-align:left;cursor:pointer;font:inherit}
 .parch>span{display:flex;flex-direction:column;gap:2px}.parch b{font-size:16px}.parch svg{color:var(--mute);flex:none}
 .btn.icon-only{width:44px;min-width:44px;padding:0;justify-content:center}
@@ -630,12 +634,13 @@ function vInicio(){
       <div class="kpi"><small>Gastos ${ymLabel(ym,1)}</small><b>${brl0(nw.exp)}</b>${parcM>0.5?`<span class="kdiff" style="color:var(--mute);font-weight:500">+ ${brl0(parcM)} parcelas</span>`:dNew!==null?`<span class="kdiff ${dNew>0?'up':'down'}">${dNew>0?'↑':'↓'} ${Math.abs(dNew).toFixed(0)}% vs ${ymLabel(shiftYM(ym,-1),1)}</span>`:''}</div>
     </div>
   </section>
-  ${(()=>{const F=billsToPay();return F.list.length?`<section class="panel"><div class="fhead"><div><h2>Faturas a pagar</h2><p class="sub">Próxima fatura de cada cartão</p></div><b class="ftot">${brl(F.total)}</b></div>
+  <div class="carousel" id="hcar">${(()=>{const F=billsToPay();return F.list.length?`<section class="panel slide"><div class="fhead"><div><h2>Faturas a pagar</h2><p class="sub">Próxima fatura de cada cartão</p></div><b class="ftot">${brl(F.total)}</b></div>
     ${F.list.map(f=>`<button class="frow" data-tab="cartoes"><i style="background:${cardColor(f.n)[0]}"></i><span>${esc(f.n)}<small>${f.st} · vence ${f.due.slice(8)}/${f.due.slice(5,7)}</small></span><b>${brl(f.v)}</b></button>`).join('')}</section>`:''})()}
-  <section class="panel"><h2>Gasto acumulado</h2><p class="sub">Dia a dia, comparado com ${ymLabel(shiftYM(ym,-1),1)}</p>
+  <section class="panel slide"><h2>Gasto acumulado</h2><p class="sub">Dia a dia, comparado com ${ymLabel(shiftYM(ym,-1),1)}</p>
     <div class="fig" data-chart="cum"></div>
     <div class="legend"><span><i style="background:var(--ac)"></i>${ymLabel(ym,1)}</span><span><i class="dash"></i>${ymLabel(shiftYM(ym,-1),1)}</span></div>
-  </section>
+  </section></div>
+  ${billsToPay().list.length?`<div class="cdots" id="hdots"><i class="on"></i><i></i></div>`:''}
   ${alerts.length?`<section class="alert"><h3>Atenção aos orçamentos</h3>${alerts.map(b=>`<p>${b.p>=1?'Estourou':'Perto do limite'}: <b>${esc(b.c)}</b>, ${brl0(b.v)} de ${brl0(b.l)} (${Math.round(b.p*100)}%)</p>`).join('')}</section>`:''}
   <div class="grid two">
     <section class="panel"><h2>Para onde foi o dinheiro</h2><p class="sub">${top?`Maior gasto num só lugar: ${esc(top[0])}, ${brl0(top[1])}`:'Por categoria'}</p>
@@ -949,6 +954,7 @@ function render(){
   document.body.classList.toggle('auth',S.auth==='login');
   if(S.auth==='login'){document.getElementById('demo').innerHTML='';view.innerHTML=vLogin();return}
   document.body.classList.toggle('chatmode',S.tab==='chat');shellVars();
+  setTimeout(()=>{const c=document.getElementById('hcar'),d=document.getElementById('hdots');if(!c||!d)return;c.scrollLeft=(S.hcar||0)*c.clientWidth;const upd=()=>{const i=Math.round(c.scrollLeft/Math.max(1,c.clientWidth));S.hcar=i;[...d.children].forEach((e,k)=>e.classList.toggle('on',k===i))};upd();c.addEventListener('scroll',upd,{passive:true})},0);
   document.querySelectorAll('.tab').forEach(b=>b.dataset.tab===S.tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   const dm=document.getElementById('demo');
   dm.innerHTML=S.loading?'<div class="demo">Carregando seus dados…</div>':S.status?`<div class="demo">${esc(S.status)}</div>`:S.demo?`<div class="demo">Dados de exemplo. <button data-act="sync">Sincronize seus bancos</button> ou <button data-act="import">importe um extrato</button>.</div>`:'';
