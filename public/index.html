@@ -246,6 +246,9 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(9,9
 .kdiff{display:block;margin-top:4px;font-size:12px;font-weight:700;white-space:nowrap}.kdiff.down{color:var(--pos)}.kdiff.up{color:var(--red)}
 .introw{display:flex;width:100%;align-items:center;gap:12px;padding:12px 0;border:0;border-top:1px dashed var(--line);background:none;color:var(--mute);font:inherit;text-align:left;cursor:pointer}
 .introw>span:nth-child(2){flex:1;display:flex;flex-direction:column;gap:2px;font-size:14px}.introw small{font-size:12px;opacity:.8}.introw .chev{font-size:13px;font-weight:600;color:var(--ink)}.introw .ico{opacity:.7}
+.fhead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.ftot{font-size:22px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.frow{display:flex;width:100%;align-items:center;gap:12px;padding:12px 0;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.frow i{width:10px;height:28px;border-radius:4px;flex:none}.frow span{flex:1;display:flex;flex-direction:column;gap:2px;font-weight:600}.frow small{color:var(--mute);font-weight:500;font-size:13px}.frow b{font-variant-numeric:tabular-nums}
 .parch{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;margin-top:20px;padding:14px 16px;min-height:56px;border-radius:14px;border:1px solid var(--line);background:var(--s2);color:var(--ink);text-align:left;cursor:pointer;font:inherit}
 .parch>span{display:flex;flex-direction:column;gap:2px}.parch b{font-size:16px}.parch svg{color:var(--mute);flex:none}
 .btn.icon-only{width:44px;min-width:44px;padding:0;justify-content:center}
@@ -500,6 +503,17 @@ function cashLeft(ym){
   const ft=fat.reduce((a,f)=>a+(f.pago?0:f.falta),0);
   return{saldo:r2(saldo),bal,fat,ft:r2(ft),left:r2(saldo-ft)};
 }
+// próxima fatura a pagar de cada cartão: a fechada ainda não paga (até o vencimento) ou, senão, a aberta
+function billsToPay(){
+  const L=cashLeft(CUR),list=[];
+  for(const n of Object.keys(S.cards)){const c=S.cards[n];if(!c||!c.close)continue;const I=invoices(n);
+    const f=L.fat.find(x=>x.n===n&&!x.pago&&x.due>=TODAY&&x.k<I.open);
+    if(f){list.push({n,v:f.falta,due:f.due,st:'Fechada'});continue}
+    const v=I.inv[I.open]||0;if(v<0.5)continue;const dy=c.due>c.close?I.open:shiftYM(I.open,1),y=+dy.slice(0,4),m=+dy.slice(5)-1;
+    list.push({n,v:r2(v),due:ymd(y,m,Math.min(c.due,daysIn(y,m))),st:'Aberta'})}
+  list.sort((a,b)=>a.due.localeCompare(b.due));
+  return{list,total:r2(list.reduce((a,f)=>a+f.v,0))};
+}
 function stats(ym){
   let inc=0,exp=0;const cat={},mer={};
   for(const t of parcOn(ym)?S.txs.concat(projTxs()):S.txs){
@@ -614,6 +628,8 @@ function vInicio(){
       <div class="kpi"><small>Gastos ${ymLabel(ym,1)}</small><b>${brl0(s.exp)}</b>${diff!==null?`<span class="kdiff ${diff>0?'up':'down'}">${diff>0?'↑':'↓'} ${Math.abs(diff).toFixed(0)}% vs ${ymLabel(shiftYM(ym,-1),1)}</span>`:''}</div>
     </div>
   </section>
+  ${(()=>{const F=billsToPay();return F.list.length?`<section class="panel"><div class="fhead"><div><h2>Faturas a pagar</h2><p class="sub">Próxima fatura de cada cartão</p></div><b class="ftot">${brl(F.total)}</b></div>
+    ${F.list.map(f=>`<button class="frow" data-tab="cartoes"><i style="background:${cardColor(f.n)[0]}"></i><span>${esc(f.n)}<small>${f.st} · vence ${f.due.slice(8)}/${f.due.slice(5,7)}</small></span><b>${brl(f.v)}</b></button>`).join('')}</section>`:''})()}
   <section class="panel"><h2>Gasto acumulado</h2><p class="sub">Dia a dia, comparado com ${ymLabel(shiftYM(ym,-1),1)}</p>
     <div class="fig" data-chart="cum"></div>
     <div class="legend"><span><i style="background:var(--ac)"></i>${ymLabel(ym,1)}</span><span><i class="dash"></i>${ymLabel(shiftYM(ym,-1),1)}</span></div>
