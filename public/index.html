@@ -519,14 +519,14 @@ function billsToPay(){
   return{list,total:r2(list.reduce((a,f)=>a+f.v,0))};
 }
 function stats(ym){
-  let inc=0,exp=0;const cat={},mer={};
+  let inc=0,exp=0,cc=0;const cat={},mer={};
   for(const t of parcOn(ym)?S.txs.concat(projTxs()):S.txs){
     if(t.date.slice(0,7)!==ym||EXCL.has(t.cat)||skipParc(t))continue;
     if(t.amount>0&&(t.cat==='Receitas'||t.cat==='Transferências')){inc+=t.amount;continue}
-    const v=-t.amount;exp+=v;cat[t.cat]=(cat[t.cat]||0)+v;
+    const v=-t.amount;exp+=v;if(isCard(t.account))cc+=v;cat[t.cat]=(cat[t.cat]||0)+v;
     if(v>0){const k=merchant(t.desc);mer[k]=(mer[k]||0)+v}
   }
-  return{inc:r2(inc),exp:r2(exp),cat,mer};
+  return{inc:r2(inc),exp:r2(exp),cc:r2(cc),cash:r2(exp-cc),cat,mer};
 }
 const invKey0=(date,card)=>{const ym=date.slice(0,7),d=+date.slice(8,10);return d>=card.close?shiftYM(ym,1):ym};
 // fatura de cada compra: a do banco (Open Finance) quando existe; senão estima pelo dia de fechamento
@@ -631,7 +631,7 @@ function vInicio(){
     <div class="kpis">
       <div class="kpi"><small>Receitas</small><b>${brl0(s.inc)}</b></div>
       ${(()=>{const L=cashLeft(ym);return `<button class="kpi kbtn" data-act="sobra"><small>Sobra</small><b class="${L.left<0?'':'pos'}" style="${L.left<0?'color:var(--red)':''}">${brl0(L.left)}</b><span class="kdiff" style="color:var(--mute);font-weight:500">após faturas</span></button>`})()}
-      <div class="kpi"><small>Gastos ${ymLabel(ym,1)}</small><b>${brl0(nw.exp)}</b>${parcM>0.5?`<span class="kdiff" style="color:var(--mute);font-weight:500">+ ${brl0(parcM)} parcelas</span>`:dNew!==null?`<span class="kdiff ${dNew>0?'up':'down'}">${dNew>0?'↑':'↓'} ${Math.abs(dNew).toFixed(0)}% vs ${ymLabel(shiftYM(ym,-1),1)}</span>`:''}</div>
+      <div class="kpi"><small>Gastos ${ymLabel(ym,1)}</small><b>${brl0(wp.exp)}</b>${wp.exp>0.5?`<span class="kdiff" style="color:var(--mute);font-weight:500">Cartão ${brl0(wp.cc)} · Pix ${brl0(wp.cash)}</span>`:dNew!==null?`<span class="kdiff ${dNew>0?'up':'down'}">${dNew>0?'↑':'↓'} ${Math.abs(dNew).toFixed(0)}% vs ${ymLabel(shiftYM(ym,-1),1)}</span>`:''}</div>
     </div>
   </section>
   <div class="carousel" id="hcar"><section class="panel slide"><h2>Gasto acumulado</h2><p class="sub">Dia a dia, comparado com ${ymLabel(shiftYM(ym,-1),1)}</p>
