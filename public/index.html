@@ -85,6 +85,7 @@ h2{font-size:19px;letter-spacing:-.01em;margin:0 0 4px;line-height:1.2}
 .kpi small{font-size:13px;color:var(--mute);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kpi b{font-size:clamp(15px,4.4vw,20px);white-space:nowrap;font-variant-numeric:tabular-nums}
 .fig{position:relative;min-height:190px}
+.ctip{display:none;position:absolute;top:-6px;pointer-events:none;background:var(--s2);border:1px solid var(--line);border-radius:12px;padding:6px 10px;white-space:nowrap;box-shadow:0 6px 20px rgba(0,0,0,.4);z-index:2}.ctip small{display:block;color:var(--mute);font-size:12px}.ctip b{display:block;font-size:15px;font-variant-numeric:tabular-nums}.ctip span{display:block;color:var(--mute);font-size:12px}.ctip em{font-style:normal;font-weight:700}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .fig.sm{min-height:170px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin-top:10px}
@@ -914,9 +915,9 @@ function monthSheet(){
 /* ---------- charts (drawn at real pixel size) ---------- */
 let gid=0;
 function chartCum(svg,W,H){
-  const a=cumul(CUR);PARC_AS=CUR;const b=cumul(shiftYM(CUR,-1));PARC_AS=null;
+  PARC_FORCE=true;const a=cumul(CUR);PARC_FORCE=null;PARC_AS=CUR;const b=cumul(shiftYM(CUR,-1));PARC_AS=null;
   const n=Math.max(a.length,b.length,28),mx=Math.max(1,...a,...b)*1.12;
-  const pl=4,pr=W<520?40:56,pt=56,pb=26,iw=W-pl-pr,ih=H-pt-pb;
+  const pl=4,pr=W<520?40:56,pt=14,pb=26,iw=W-pl-pr,ih=H-pt-pb;
   const X=i=>pl+i/(n-1)*iw,Y=v=>pt+ih-v/mx*ih;
   const line=arr=>arr.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)).join('');
   const g='g'+(++gid);
@@ -924,10 +925,28 @@ function chartCum(svg,W,H){
   const days=(W<520?[1,15,n]:[1,8,15,22,n]).map(d=>`<text x="${X(d-1).toFixed(1)}" y="${H-6}" text-anchor="${d===1?'start':d===n?'end':'middle'}" fill="var(--dim)" font-size="13">${d}</text>`).join('');
   let cur='';
   if(a.length){const li=a.length-1;cur=`<path d="${line(a)} L${X(li).toFixed(1)} ${pt+ih} L${X(0).toFixed(1)} ${pt+ih}Z" fill="url(#${g})"/><path class="ln" d="${line(a)}" fill="none" stroke="var(--ac)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${X(li).toFixed(1)}" cy="${Y(a[li]).toFixed(1)}" r="9" fill="var(--ac)" opacity=".18"/><circle cx="${X(li).toFixed(1)}" cy="${Y(a[li]).toFixed(1)}" r="4.5" fill="var(--ac)" stroke="var(--bg)" stroke-width="2"/>`;
-    const pv=b[li],pc=pv>0.5?Math.round((a[li]-pv)/pv*100):null,tw=124,th=46,tx=Math.max(pl,Math.min(X(li)-tw/2,pl+iw-tw)),ty=Math.max(0,Y(a[li])-th-16);
-    cur=`<line x1="${X(li).toFixed(1)}" x2="${X(li).toFixed(1)}" y1="${Y(a[li]).toFixed(1)}" y2="${pt+ih}" stroke="var(--mute)" stroke-dasharray="3 3"/>`+cur+`<g><rect x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" width="${tw}" height="${th}" rx="10" fill="var(--s2)" stroke="var(--line)"/><text x="${(tx+12).toFixed(1)}" y="${(ty+19).toFixed(1)}" fill="var(--ink)" font-size="14" font-weight="700">${esc(brl0(a[li]))}</text><text x="${(tx+12).toFixed(1)}" y="${(ty+36).toFixed(1)}" fill="var(--mute)" font-size="12">Dia ${li+1}${pc!==null&&!S.hide?` · <tspan fill="${pc>0?'var(--red)':'var(--pos)'}">${pc>0?'+':'−'}${Math.abs(pc)}%</tspan>`:''}</text></g>`}
+  }
   svg.innerHTML=`<defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".2"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient></defs>${grid}
-  ${b.length?`<path d="${line(b)}" fill="none" stroke="var(--dim)" stroke-width="2" stroke-dasharray="4 4" stroke-linejoin="round"/>`:''}${cur}${days}`;
+  ${b.length?`<path d="${line(b)}" fill="none" stroke="var(--dim)" stroke-width="2" stroke-dasharray="4 4" stroke-linejoin="round"/>`:''}${cur}${days}<g class="scrub" style="display:none"><line y1="${pt}" y2="${pt+ih}" stroke="var(--mute)" stroke-dasharray="3 3"/><circle class="sb" r="4" fill="var(--bg)" stroke="var(--dim)" stroke-width="2"/><circle class="sa" r="5" fill="var(--ac)" stroke="var(--bg)" stroke-width="2"/></g>`;
+  scrubCum(svg.parentNode,{a,b,n,X,Y,pl,iw});
+}
+function scrubCum(f,D){
+  f.__cum=D;if(f.__scrub)return;f.__scrub=1;f.style.touchAction='pan-y';
+  let tip=f.querySelector('.ctip');if(!tip){tip=document.createElement('div');tip.className='ctip';f.append(tip)}
+  const pm=shiftYM(CUR,-1),mlab=k=>MES[+k.slice(5)-1].slice(0,3);
+  const show=e=>{const D=f.__cum,g=f.querySelector('.scrub');if(!D||!g)return;const r=f.getBoundingClientRect(),x=e.clientX-r.left;
+    const i=Math.max(0,Math.min(D.n-1,Math.round((x-D.pl)/D.iw*(D.n-1)))),va=i<D.a.length?D.a[i]:null,vb=i<D.b.length?D.b[i]:null;
+    const cx=D.X(i);g.style.display='';g.querySelector('line').setAttribute('x1',cx);g.querySelector('line').setAttribute('x2',cx);
+    const sa=g.querySelector('.sa'),sb=g.querySelector('.sb');
+    if(va!==null){sa.setAttribute('cx',cx);sa.setAttribute('cy',D.Y(va));sa.style.display=''}else sa.style.display='none';
+    if(vb!==null){sb.setAttribute('cx',cx);sb.setAttribute('cy',D.Y(vb));sb.style.display=''}else sb.style.display='none';
+    const pc=va!==null&&vb>0.5?Math.round((va-vb)/vb*100):null;
+    tip.innerHTML=`<small>Dia ${i+1}</small>${va!==null?`<b>${brl0(va)}</b>`:''}<span>${cap(mlab(pm))} ${brl0(vb||0)}${pc!==null&&!S.hide?` · <em class="${pc>0?'bad':'good'}">${pc>0?'+':'−'}${Math.abs(pc)}%</em>`:''}</span>`;
+    tip.style.display='block';const tw=tip.offsetWidth;tip.style.left=Math.max(0,Math.min(cx-tw/2,f.clientWidth-tw))+'px'};
+  const hide=()=>{const g=f.querySelector('.scrub');if(g)g.style.display='none';tip.style.display='none'};
+  f.addEventListener('pointerdown',e=>{f.__on=1;show(e)});
+  f.addEventListener('pointermove',e=>{if(f.__on||e.pointerType==='mouse')show(e)});
+  ['pointerup','pointercancel','pointerleave'].forEach(t=>f.addEventListener(t,()=>{f.__on=0;hide()}));
 }
 function chartMonths(svg,W,H){
   const ks=[...Array(6)].map((_,i)=>shiftYM(CUR,i-5)),d=ks.map(k=>({k,...stats(k)}));
