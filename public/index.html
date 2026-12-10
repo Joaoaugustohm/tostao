@@ -109,7 +109,8 @@ h2{font-size:19px;letter-spacing:-.01em;margin:0 0 4px;line-height:1.2}
 .kpi{background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:12px 14px;min-width:0;overflow:hidden}
 .kpi small{font-size:13px;color:var(--mute);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kpi b{font-size:clamp(15px,4.4vw,20px);white-space:nowrap;font-variant-numeric:tabular-nums}
-.fig{position:relative;min-height:190px}
+.fig{position:relative;min-height:190px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.fig *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .ctip{display:none;position:absolute;top:-6px;pointer-events:none;background:var(--s2);border:1px solid var(--line);border-radius:12px;padding:6px 10px;white-space:nowrap;box-shadow:0 6px 20px rgba(0,0,0,.4);z-index:2}.ctip small{display:block;color:var(--mute);font-size:12px}.ctip b{display:block;font-size:15px;font-variant-numeric:tabular-nums}.ctip span{display:block;color:var(--mute);font-size:12px}.ctip em{font-style:normal;font-weight:700}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .fig.sm{min-height:170px}
@@ -981,7 +982,7 @@ function scrubCum(f,D){
     tip.innerHTML=`<small>Dia ${i+1}</small>${va!==null?`<b>${brl0(va)}</b>`:''}<span>${cap(mlab(pm))} ${brl0(vb||0)}${pc!==null&&!S.hide?` · <em class="${pc>0?'bad':'good'}">${pc>0?'+':'−'}${Math.abs(pc)}%</em>`:''}</span>`;
     tip.style.display='block';const tw=tip.offsetWidth;tip.style.left=Math.max(0,Math.min(cx-tw/2,f.clientWidth-tw))+'px'};
   const hide=()=>{const g=f.querySelector('.scrub');if(g)g.style.display='none';tip.style.display='none'};
-  f.addEventListener('pointerdown',e=>{f.__on=1;show(e)});
+  f.addEventListener('pointerdown',e=>{f.__on=1;show(e)});f.addEventListener('contextmenu',e=>e.preventDefault());f.addEventListener('selectstart',e=>e.preventDefault());
   f.addEventListener('pointermove',e=>{if(f.__on||e.pointerType==='mouse')show(e)});
   ['pointerup','pointercancel','pointerleave'].forEach(t=>f.addEventListener(t,()=>{f.__on=0;hide()}));
 }
