@@ -645,7 +645,7 @@ const laterParc=t=>t.inst&&t.inst.n>=2&&t.amount<0; // parcela de compra antiga 
 let PARC_AS=null; // comparação entre meses: usa a mesma regra de parcelas do mês atual
 let PARC_FORCE=null; // true/false força incluir ou não parcelas (Início)
 const parcOn=ym=>PARC_FORCE!==null?PARC_FORCE:(S.showParc||(PARC_AS||ym)<TODAY.slice(0,7)); // meses que já passaram: parcelas sempre contam
-const skipParc=t=>!parcOn(t.date.slice(0,7))&&laterParc(t);
+const skipParc=t=>laterParc(t)&&!parcOn(spYM(t));
 const counted=t=>!skipParc(t)&&!EXCL.has(t.cat)&&!(t.amount>0&&(t.cat==='Receitas'||t.cat==='Transferências'));
 function cumul(ym){
   const [y,m]=ym.split('-').map(Number),n=daysIn(y,m-1),a=Array(n).fill(0);
