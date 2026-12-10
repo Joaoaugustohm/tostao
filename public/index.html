@@ -53,7 +53,8 @@ h2{font-size:19px;letter-spacing:-.01em;margin:0 0 4px;line-height:1.2}
 .big{font-size:clamp(40px,12vw,60px);font-weight:800;letter-spacing:-.04em;line-height:1.02;margin:4px 0 10px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .pill{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:700;padding:4px 10px;border-radius:99px;white-space:nowrap}
 .pill.up{background:rgba(255,107,107,.14);color:var(--red)}.pill.down{background:rgba(61,220,151,.14);color:var(--pos)}
-.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 4px}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 4px}
+.balaf{font-size:14px;color:var(--mute);margin-top:6px}.balaf b{font-variant-numeric:tabular-nums}
 .kpi{background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:12px 14px;min-width:0;overflow:hidden}
 .kpi small{font-size:13px;color:var(--mute);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kpi b{font-size:clamp(15px,4.4vw,20px);white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -631,11 +632,11 @@ function vInicio(){
   return `<section class="hero">
     <button class="balhero" data-act="sobra" aria-label="Saldo nas contas: ${brl(saldoT)}. Toque para ver o detalhe."><small>Saldo nas contas</small>
     <div class="big">${brl(saldoT)}</div>
+    ${(()=>{const L=cashLeft(ym);return Math.abs(L.left-saldoT)>=1?`<div class="balaf">Depois das faturas do mês: <b style="color:${L.left<0?'var(--red)':'var(--pos)'}">${brl(L.left)}</b></div>`:''})()}
     ${shown.length?`<div class="balch">${shown.map(([a,v])=>`<span>${esc(a.replace(/\s+conta\b/i,''))} <b>${brl0(+v)}</b></span>`).join('')}</div>`:''}</button>
     <div class="kpis">
       <div class="kpi"><small>Receitas</small><b>${brl0(s.inc)}</b></div>
-      ${(()=>{const L=cashLeft(ym);return `<button class="kpi kbtn" data-act="sobra"><small>Sobra</small><b class="${L.left<0?'':'pos'}" style="${L.left<0?'color:var(--red)':''}">${brl0(L.left)}</b><span class="kdiff" style="color:var(--mute);font-weight:500">após faturas</span></button>`})()}
-      <div class="kpi"><small>Gastos ${ymLabel(ym,1)}</small><b>${brl0(wp.exp)}</b>${wp.exp>0.5?`<span class="kdiff" style="color:var(--mute);font-weight:500">Cartão ${brl0(wp.cc)}</span><span class="kdiff" style="color:var(--mute);font-weight:500;margin-top:1px">Pix ${brl0(wp.cash)}</span>`:dNew!==null?`<span class="kdiff ${dNew>0?'up':'down'}">${dNew>0?'↑':'↓'} ${Math.abs(dNew).toFixed(0)}% vs ${ymLabel(shiftYM(ym,-1),1)}</span>`:''}</div>
+      <div class="kpi"><small>Gastos ${ymLabel(ym,1)}</small><b>${brl0(wp.exp)}</b>${wp.exp>0.5?`<span class="kdiff" style="color:var(--mute);font-weight:500">Cartão ${brl0(wp.cc)} · Pix ${brl0(wp.cash)}</span>`:dNew!==null?`<span class="kdiff ${dNew>0?'up':'down'}">${dNew>0?'↑':'↓'} ${Math.abs(dNew).toFixed(0)}% vs ${ymLabel(shiftYM(ym,-1),1)}</span>`:''}</div>
     </div>
   </section>
   <div class="carousel" id="hcar"><section class="panel slide"><h2>Gasto acumulado</h2><p class="sub">Dia a dia, comparado com ${ymLabel(shiftYM(ym,-1),1)}</p>
