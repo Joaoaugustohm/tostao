@@ -83,6 +83,9 @@ h2{font-size:19px;letter-spacing:-.01em;margin:0 0 4px;line-height:1.2}
 .adj2>summary>b,.adj2>summary>.note{grid-column:2}.adj2>summary{display:grid;grid-template-columns:36px 1fr;column-gap:12px;row-gap:0}.adj2>summary .phi{grid-row:span 2}
 .adj2[open]>summary{margin-bottom:14px}.adj2 .cpick{margin-bottom:12px}
 .pparc .parch{margin-top:0;border:0;padding:0;background:none}
+.rx{display:flex;align-items:baseline;gap:10px;margin:8px 0 10px}.rx b{font-size:clamp(34px,10vw,46px);font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}.rx span{color:var(--mute)}
+.rxbar{height:10px;border-radius:99px;background:var(--s2);overflow:hidden}.rxbar i{display:block;height:100%;border-radius:99px}
+.rxrow{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;color:var(--mute);font-size:14px}.rxrow b{color:var(--ink);font-variant-numeric:tabular-nums}.rxrow b.pos{color:var(--pos)}
 .pillrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0 4px}.pillrow .note{font-size:13px}
 .pill{display:flex;flex:none;background:var(--s2);border-radius:12px;padding:3px;gap:2px;align-self:flex-start}
 .pill button{border:0;background:none;color:var(--mute);font-weight:700;font-size:13px;padding:6px 12px;border-radius:9px;min-height:30px}
@@ -871,6 +874,13 @@ function vOrcamentos(){
   const ring=`<svg viewBox="0 0 200 200" class="ring" role="img" aria-label="Uso do orçamento"><circle cx="100" cy="100" r="${R}" fill="none" stroke="var(--s2)" stroke-width="14"/><circle cx="100" cy="100" r="${R}" fill="none" stroke="${col}" stroke-width="14" stroke-linecap="round" stroke-dasharray="${(Math.min(1,p)*C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 100 100)"/>${isCur&&tl?`<line x1="100" y1="${100-R-11}" x2="100" y2="${100-R+11}" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round" transform="rotate(${(pace*360).toFixed(1)} 100 100)"/>`:''}<text x="100" y="92" text-anchor="middle" fill="var(--mute)" font-size="13">${rest>=0?'restam':'passou'}</text><text x="100" y="118" text-anchor="middle" fill="var(--ink)" font-size="24" font-weight="800">${esc(kfmt(Math.abs(rest)))}</text></svg>`;
   const st=(v,l)=>{const q=v/l;return q>=1?['o','Estourou']:(isCur&&q>pace+.1)||q>=.8?['w','Acima do ritmo']:['k','No ritmo']};
   let h=`<section class="hero"><div class="hrow sp"><h2 style="font-size:24px">Orçamentos</h2>${mchip()}</div></section>`;
+  {PARC_FORCE=true;const W=stats(ym);PARC_FORCE=null;const inc=W.inc,ex=W.exp,q=inc>0?ex/inc:0,sob=inc-ex,cl=q>=1?'var(--red)':q>=.85?'var(--warn)':'var(--pos)';
+  h+=`<section class="panel"><div class="ph"><span class="phi">${HI('<path d="M3 12h4l3-8 4 16 3-8h4"/>')}</span><div><h2>Receita x despesas</h2><p class="sub">Tudo que saiu no mês, com parcelas</p></div></div>
+    ${inc>0?`<div class="rx"><b style="color:${cl}">${Math.round(q*100)}%</b><span>da receita já foi gasto</span></div>
+    <div class="bar rxbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(100,Math.round(q*100))}"><i style="width:${Math.min(100,q*100).toFixed(1)}%;background:${cl}"></i></div>
+    <div class="rxrow"><span>Gastou <b>${brl0(ex)}</b> de <b>${brl0(inc)}</b></span><span>${sob>=0?`Pode gastar <b class="pos">${brl0(sob)}</b>`:`Passou <b style="color:var(--red)">${brl0(-sob)}</b>`}</span></div>`
+    :`<p class="empty">Nenhuma receita neste mês ainda. Gastou ${brl0(ex)} até agora.</p>`}
+  </section>`}
   if(withL.length)h+=`<section class="panel budhero">${ring}<div><small class="note">Gasto nas categorias com limite</small><div class="big" style="font-size:clamp(28px,8vw,40px);margin:2px 0 0">${brl0(tv)}</div><div class="note" style="font-size:15px;margin-bottom:8px">de ${brl0(tl)} planejados</div>
     ${isCur&&rest>0?`<p class="sub" style="margin:0">Dá pra gastar <b style="color:var(--ink)">${brl0(rest/left)} por dia</b> nos ${left} dias que faltam.</p>`:isCur?`<p class="sub" style="margin:0;color:var(--red)">O orçamento do mês já estourou.</p>`:''}
     ${isCur?'<p class="note" style="margin-top:8px">A marquinha branca mostra onde você deveria estar hoje.</p>':''}</div></section>`;
