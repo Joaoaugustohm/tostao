@@ -667,7 +667,7 @@ function catDetail(ym){
   <div class="acts" style="margin-top:6px">${rows.length>6?`<button class="lnk" data-catall="1">${all?'Mostrar menos':`Ver todos os ${rows.length}`}</button>`:''}<button class="lnk" data-catext="${esc(c)}">Abrir no extrato</button></div></div>`;
 }
 
-const BANKB={nubank:['N','#820ad1','#fff'],xp:['XP','#000','#fff'],'mercado pago':['MP','#00aeef','#fff'],inter:['I','#ff7a00','#fff'],itau:['I','#ec7000','#fff'],'itaú':['I','#ec7000','#fff'],bradesco:['B','#cc092f','#fff'],santander:['S','#ec0000','#fff'],c6:['C6','#242424','#fff'],picpay:['P','#21c25e','#fff']};
+const BANKB={nubank:['NU','#820ad1','#fff'],xp:['XP','#000','#fff'],'mercado pago':['MP','#00aeef','#fff'],inter:['I','#ff7a00','#fff'],itau:['I','#ec7000','#fff'],'itaú':['I','#ec7000','#fff'],bradesco:['B','#cc092f','#fff'],santander:['S','#ec0000','#fff'],c6:['C6','#242424','#fff'],picpay:['P','#21c25e','#fff']};
 function bankBadge(acc,sz=40){const b=bankOf(acc),k=b.toLowerCase(),[t,bg,fg]=BANKB[k]||[b.split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase(),'#2b2b33','#fff'];return `<span class="bbadge" style="--bb:${bg};--bf:${fg};--bs:${sz}px" aria-hidden="true">${esc(t)}</span>`}
 const pctTxt=(a,b)=>b>0.5?Math.round((a-b)/b*100):null;
 function trend(p,goodUp){if(p===null)return'';const up=p>=0,good=up===goodUp;return `<span class="ktr ${p===0?'':good?'good':'bad'}">${up?'↑':'↓'} ${up?'+':'−'}${Math.abs(p)}%</span>`}
