@@ -518,10 +518,14 @@ function billsToPay(){
   list.sort((a,b)=>a.due.localeCompare(b.due));
   return{list,total:r2(list.reduce((a,f)=>a+f.v,0))};
 }
+function spYM(t){ // parcela de cartão conta no mês da virada da fatura em que ela cai (igual às parcelas previstas)
+  if(!t.proj&&laterParc(t)&&isCard(t.account)){try{const c=S.cards[t.account];if(c&&c.close)return shiftYM(invKey(t.date,c,t),-1)}catch(e){}}
+  return t.date.slice(0,7);
+}
 function stats(ym){
   let inc=0,exp=0,cc=0;const cat={},mer={};
   for(const t of parcOn(ym)?S.txs.concat(projTxs()):S.txs){
-    if(t.date.slice(0,7)!==ym||EXCL.has(t.cat)||skipParc(t))continue;
+    if(spYM(t)!==ym||EXCL.has(t.cat)||skipParc(t))continue;
     if(t.amount>0&&(t.cat==='Receitas'||t.cat==='Transferências')){inc+=t.amount;continue}
     const v=-t.amount;exp+=v;if(isCard(t.account))cc+=v;cat[t.cat]=(cat[t.cat]||0)+v;
     if(v>0){const k=merchant(t.desc);mer[k]=(mer[k]||0)+v}
