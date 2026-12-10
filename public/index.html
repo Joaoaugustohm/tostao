@@ -656,7 +656,7 @@ const HI=p=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke=
 const cap=x=>x.charAt(0).toUpperCase()+x.slice(1);
 function vInicio(){
   const ym=CUR,day=now.getDate();PARC_FORCE=true;const wp=stats(ym);PARC_FORCE=null;const s=wp;
-  const prev=shiftYM(ym,-1);PARC_AS=ym;const pExp=sameDay(prev,day,'exp');PARC_AS=null;const pInc=sameDay(prev,day,'inc');
+  const prev=shiftYM(ym,-1),ps=stats(prev),pExp=ps.exp,pInc=ps.inc;
   const hist=[...Array(6)].map((_,i)=>shiftYM(ym,i-5)).map(k=>k===ym?{inc:wp.inc,exp:wp.exp}:stats(k));
   const alerts=budgetState(ym).filter(b=>b.p>=.8);
   let cats=Object.entries(s.cat).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
@@ -675,7 +675,7 @@ function vInicio(){
       <button class="big lnk0" data-act="sobra">${brl(saldoT)}</button>
       ${shown.length?`<div class="balch">${shown.map(([a,v])=>`<span>${esc(bankOf(a))} <b>${brl(+v)}</b></span>`).join('')}</div>`:''}
       ${Math.abs(L.left-saldoT)>=1?`<div class="balaf">Depois das faturas do mês: <b style="color:${L.left<0?'var(--red)':'var(--pos)'}">${brl(L.left)}</b></div>`:''}</div>
-      ${S.hide?'':`<div class="balcmp"><b class="${sd>=0?'good':'bad'}">${sd>=0?'↗':'↘'} ${sp!==null?(sd>=0?'+':'−')+Math.abs(sp)+'%':(sd>=0?'+':'−')+brl0(Math.abs(sd))}</b><small>vs. ${ago.slice(8)}/${MES[+ago.slice(5,7)-1].slice(0,3).toLowerCase()}</small></div>`}</div>
+</div>
     <div class="kpis">
       <div class="kpi kx"><div><small>${HI('<circle cx="12" cy="12" r="9"/><path d="M12 16V8M8.5 11.5L12 8l3.5 3.5"/>')}Receitas</small><b>${brl0(wp.inc)}</b>${trend(pctTxt(wp.inc,pInc),true)}</div>${spark(hist.map(h=>h.inc))}</div>
       <div class="kpi kx"><div><small>${HI('<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8.5 12.5L12 16l3.5-3.5"/>')}Despesas</small><b>${brl0(wp.exp)}</b>${trend(pctTxt(wp.exp,pExp),false)}</div>${spark(hist.map(h=>h.exp))}</div>
