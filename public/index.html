@@ -556,7 +556,7 @@ function invoices(name){
   const open=invKey(TODAY,c);
   const calc={...inv};
   if(c.bills)for(const [dy,v] of Object.entries(c.bills)){const k=bk(dy,c);if(k<open&&v>0)inv[k]=v} // fatura fechada: vale o valor oficial do banco
-  const fut={},futItems={};const parc=series.map(t=>{const base=invKey(t.date,c,t),left=t.inst.of-t.inst.n;for(let i=1;i<=left;i++){const k=shiftYM(base,i);if(k<open)continue;fut[k]=(fut[k]||0)-t.amount;(futItems[k]||(futItems[k]=[])).push({desc:merchant(t.desc),n:t.inst.n+i,of:t.inst.of,v:-t.amount,cat:t.cat})}return{desc:merchant(t.desc),n:t.inst.n,of:t.inst.of,v:-t.amount,left,end:shiftYM(base,left)}}).filter(p=>p.end>open);
+  const fut={},futItems={};const parc=series.map(t=>{const base=invKey(t.date,c,t),left=t.inst.of-t.inst.n;for(let i=1;i<=left;i++){const k=shiftYM(base,i);if(k<open)continue;fut[k]=(fut[k]||0)-t.amount;(futItems[k]||(futItems[k]=[])).push({desc:merchant(t.desc),n:t.inst.n+i,of:t.inst.of,v:-t.amount,cat:t.cat})}return{desc:merchant(t.desc),n:t.inst.n,of:t.inst.of,v:-t.amount,left,end:shiftYM(base,left)}}).filter(p=>p.end>=open);
   // fatura aberta = o que já caiu + parcelas de compras antigas que ainda vão cair nela (como o app do banco mostra)
   const openProj=futItems[open]||[];
   if(fut[open]){inv[open]=(inv[open]||0)+fut[open];calc[open]=(calc[open]||0)+fut[open];delete fut[open];delete futItems[open]}
