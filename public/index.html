@@ -197,6 +197,11 @@ body.typing nav.tabs{display:none}body.typing .chatpane{bottom:0}
 .chatscroll>.chips{margin-top:auto} /* sugestões encostadas na caixa de texto: ficam visíveis com o teclado aberto */
 .chatscroll>.chat{margin-top:auto}
 .chatpane .ask{position:static;padding:10px 0 12px;border-top:1px solid var(--line)}
+.chathead{align-items:center}.chathead .phi{align-self:flex-start;margin-top:2px}
+.chip{border:0;background:var(--s2);border-radius:14px;color:var(--ink);font-weight:600}
+.msg.a{border:0;background:var(--s1)}
+.chatpane .ask input{border-radius:24px;padding:0 18px;background:var(--s1)}
+.send{flex:none;width:48px;height:48px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);display:inline-flex;align-items:center;justify-content:center}.send:disabled{opacity:.4}
 .msg{max-width:88%;padding:11px 15px;border-radius:18px;font-size:16px;white-space:pre-wrap;overflow-wrap:anywhere}
 .msg.u{align-self:flex-end;background:var(--ac);color:var(--ac-ink);border-bottom-right-radius:6px;font-weight:600}
 .msg.a{align-self:flex-start;background:var(--s1);border:1px solid var(--line);border-bottom-left-radius:6px}
@@ -260,7 +265,7 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(9,9
 @media(max-width:480px){.budhero{grid-template-columns:118px minmax(0,1fr);gap:14px}}
 .ring{width:100%;height:auto;display:block}
 .bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;margin-top:14px}
-.bcard{text-align:left;background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:10px;width:100%}
+.bcard{text-align:left;color:var(--ink);background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:10px;width:100%}
 .bh{display:flex;align-items:center;gap:10px}
 .bh b{flex:1;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stt{font-size:13px;font-weight:700;padding:3px 10px;border-radius:99px;white-space:nowrap}
@@ -868,7 +873,7 @@ function vOrcamentos(){
   if(withL.length)h+=`<section class="panel budhero">${ring}<div><small class="note">Gasto nas categorias com limite</small><div class="big" style="font-size:clamp(28px,8vw,40px);margin:2px 0 0">${brl0(tv)}</div><div class="note" style="font-size:15px;margin-bottom:8px">de ${brl0(tl)} planejados</div>
     ${isCur&&rest>0?`<p class="sub" style="margin:0">Dá pra gastar <b style="color:var(--ink)">${brl0(rest/left)} por dia</b> nos ${left} dias que faltam.</p>`:isCur?`<p class="sub" style="margin:0;color:var(--red)">O orçamento do mês já estourou.</p>`:''}
     ${isCur?'<p class="note" style="margin-top:8px">A marquinha branca mostra onde você deveria estar hoje.</p>':''}</div></section>`;
-  else h+=`<section class="panel"><h2>Comece pelos limites</h2><p class="sub">Defina quanto quer gastar por categoria e o app avisa quando estiver chegando perto.</p><button class="btn pri" data-act="suggest">Sugerir pela média de 3 meses</button></section>`;
+  else h+=`<section class="panel"><div class="ph"><span class="phi">${HI('<circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 5"/>')}</span><div><h2>Comece pelos limites</h2><p class="sub">Defina quanto quer gastar por categoria e o app avisa quando estiver chegando perto.</p></div></div><button class="btn pri" data-act="suggest">Sugerir pela média de 3 meses</button></section>`;
   if(withL.length)h+=`<div class="bgrid">${withL.sort((a,b)=>(s.cat[b]||0)/S.budgets[b]-(s.cat[a]||0)/S.budgets[a]).map(c=>{const v=s.cat[c]||0,l=S.budgets[c],q=v/l,[k,lab]=st(v,l);
     return `<button class="bcard" data-bud="${esc(c)}"><div class="bh"><span class="ico" style="--c:${CATS[c]}">${icon(c)}</span><b>${esc(c)}</b><span class="stt ${k}">${lab}</span></div>
     <div class="bv"><b>${brl0(v)}</b><span> de ${brl0(l)}</span></div>
@@ -876,7 +881,7 @@ function vOrcamentos(){
     <div class="note">${q>=1?`Passou ${brl0(v-l)}`:`Restam ${brl0(l-v)}${isCur&&left?` · ${brl0((l-v)/left)}/dia`:''}`}</div></button>`}).join('')}</div>`;
   const avg=c=>[1,2,3].map(k=>stats(shiftYM(ym,-k)).cat[c]||0).reduce((a,b)=>a+b,0)/3;
   const nl=noL.map(c=>({c,v:s.cat[c]||0,a:avg(c)})).filter(x=>x.v>0||x.a>0).sort((a,b)=>b.v-a.v);
-  if(nl.length)h+=`<section class="panel"><h2>Sem limite</h2><p class="sub">Gasto deste mês e média dos últimos 3</p>${nl.map(x=>`<div class="subr"><span class="ico" style="--c:${CATS[x.c]}">${icon(x.c)}</span><span><div class="d">${esc(x.c)}</div><div class="m">média ${brl0(x.a)}/mês</div></span><span class="num"><b>${brl0(x.v)}</b><button class="lnk" data-bud="${esc(x.c)}">definir limite</button></span></div>`).join('')}
+  if(nl.length)h+=`<section class="panel"><div class="ph"><span class="phi">${HI('<path d="M4 6h16M4 12h10M4 18h6"/>')}</span><div><h2>Sem limite</h2><p class="sub">Gasto deste mês e média dos últimos 3</p></div></div>${nl.map(x=>`<div class="subr"><span class="ico" style="--c:${CATS[x.c]}">${icon(x.c)}</span><span><div class="d">${esc(x.c)}</div><div class="m">média ${brl0(x.a)}/mês</div></span><span class="num"><b>${brl0(x.v)}</b><button class="lnk" data-bud="${esc(x.c)}">definir limite</button></span></div>`).join('')}
   ${withL.length?'<div class="acts" style="margin-top:12px"><button class="btn ghost" data-act="suggest">Sugerir limites pela média</button></div>':''}</section>`;
   return h;
 }
@@ -1027,9 +1032,9 @@ function vChat(){
   const chips=['Quanto gastei com delivery este mês?','Onde posso economizar?','Como está minha fatura do cartão?','Compare este mês com o anterior','Quais assinaturas eu pago?'];
   if(!SAMPLE)return `<section class="band"><h2>Pergunte sobre seu dinheiro</h2><p class="empty">${S.loading?'Carregando…':'O chat está desligado. Para ligar, crie uma chave grátis no Groq e coloque em AI_API_KEY na Vercel (veja o LEIA-ME).'}</p></section>`;
   return `<section class="chatpane">
-  <div class="chathead"><div><h2>Pergunte sobre seu dinheiro</h2><p class="sub">A IA consulta suas transações para responder.</p></div>${S.chat.length?'<button class="btn ghost quiet" data-act="clearchat">Nova conversa</button>':''}</div>
+  <div class="chathead"><span class="phi">${HI('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/>')}</span><div style="flex:1"><h2>Assistente</h2><p class="sub">Responde com base nas suas transações</p></div>${S.chat.length?'<button class="btn ghost quiet" data-act="clearchat">Nova conversa</button>':''}</div>
   <div class="chatscroll" id="chatscroll">${S.chat.length?`<div class="chat" id="chat">${S.chat.map(m=>`<div class="msg ${m.role==='user'?'u':'a'}">${m.role==='user'?esc(m.content):md(m.content||'Pensando…')}</div>`).join('')}</div>`:`<div class="chips">${chips.map(c=>`<button class="chip" data-ask="${esc(c)}">${esc(c)}</button>`).join('')}</div>`}</div>
-  <form class="ask" id="askf"><input id="askq" placeholder="Ex.: quanto gastei no iFood em outubro?" autocomplete="off" aria-label="Pergunta"><button class="btn pri" ${S.busy?'disabled':''}>Enviar</button></form></section>`;
+  <form class="ask" id="askf"><input id="askq" placeholder="Ex.: quanto gastei no iFood em outubro?" autocomplete="off" aria-label="Pergunta"><button class="send" ${S.busy?'disabled':''} aria-label="Enviar">${HI('<path d="M12 19V5M6 11l6-6 6 6"/>')}</button></form></section>`;
 }
 
 const VIEWS={inicio:vInicio,transacoes:vTransacoes,cartoes:vCartoes,orcamentos:vOrcamentos,chat:vChat};
