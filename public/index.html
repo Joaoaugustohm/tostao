@@ -74,6 +74,15 @@ h2{font-size:19px;letter-spacing:-.01em;margin:0 0 4px;line-height:1.2}
 .bankf button{flex:none;border:2px solid transparent;background:none;padding:1px;border-radius:12px;opacity:.45;transition:opacity .15s}
 .bankf button[aria-pressed=true]{opacity:1;border-color:var(--ink)}
 .bankf .bkall{height:36px;padding:0 10px;background:var(--s2);color:var(--ink);font-weight:700;font-size:13px}
+.csel{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:12px calc(-1*max(4vw,14px)) 0;padding:2px max(4vw,14px)}.csel::-webkit-scrollbar{display:none}
+.csel button{flex:none;display:flex;align-items:center;gap:10px;padding:8px 14px 8px 8px;border-radius:16px;border:1px solid var(--line);background:var(--s1);color:var(--ink);text-align:left}
+.csel button span{display:flex;flex-direction:column;line-height:1.2}.csel button small{color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums}
+.csel button[aria-selected=true]{background:var(--s2);border-color:var(--ink)}
+.cvis{margin-top:14px}.cvis .cc{max-width:420px;margin:0 auto}
+.adj2>summary{display:flex;align-items:center;gap:12px;cursor:pointer;list-style:none}.adj2>summary::-webkit-details-marker{display:none}.adj2>summary b{display:block}.adj2>summary .note{display:block;font-size:13px}
+.adj2>summary>b,.adj2>summary>.note{grid-column:2}.adj2>summary{display:grid;grid-template-columns:36px 1fr;column-gap:12px;row-gap:0}.adj2>summary .phi{grid-row:span 2}
+.adj2[open]>summary{margin-bottom:14px}.adj2 .cpick{margin-bottom:12px}
+.pparc .parch{margin-top:0;border:0;padding:0;background:none}
 .pillrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0 4px}.pillrow .note{font-size:13px}
 .pill{display:flex;flex:none;background:var(--s2);border-radius:12px;padding:3px;gap:2px;align-self:flex-start}
 .pill button{border:0;background:none;color:var(--mute);font-weight:700;font-size:13px;padding:6px 12px;border-radius:9px;min-height:30px}
@@ -714,9 +723,16 @@ function vInicio(){
 function vCartoes(){
   const names=Object.keys(S.cards);
   const accs=[...new Set(S.txs.map(t=>t.account))].filter(a=>!isCard(a));
-  let h=`<section class="hero" style="padding-bottom:0"><h2 style="font-size:24px">Cartões</h2><p class="sub" style="margin:0">Faturas, limite e parcelas</p></section><div class="wallet">`;
+  const sel=names.includes(S.cardSel)?S.cardSel:names[0];
+  const info=n=>{const c=S.cards[n],I=invoices(n),open=I.inv[I.open]||0;let futT=Object.values(I.fut).reduce((a,b)=>a+b,0);if(c.cur!=null&&c.avail!=null&&c.cur>=open)futT=c.cur-open;
+    const lim=c.cur!=null&&c.avail!=null?c.cur+c.avail:(c.limit||0),avail=c.avail!=null?Math.max(0,c.avail):Math.max(0,(c.limit||0)-open-futT);return{open,lim,avail}};
+  const all=names.map(n=>({n,...info(n)})),totOpen=all.reduce((x,y)=>x+y.open,0),totFree=all.reduce((x,y)=>x+(y.lim?y.avail:0),0);
+  let h=`<section class="hero" style="padding-bottom:4px"><h2 style="font-size:24px">Cartões</h2></section>`;
   if(!names.length)h+='<section class="panel"><p class="empty">Nenhuma conta marcada como cartão de crédito.</p></section>';
-  for(const n of names){
+  else h+=`<div class="kpis two"><div class="kpi"><small class="kic">${HI('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h3"/>')}Faturas abertas</small><b>${brl(totOpen)}</b></div><div class="kpi"><small class="kic">${HI('<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>')}Limite livre</small><b class="pos">${brl(totFree)}</b></div></div>
+  ${names.length>1?`<div class="csel" role="tablist" aria-label="Cartão">${all.map(x=>`<button role="tab" aria-selected="${x.n===sel}" data-csel="${esc(x.n)}">${bankBadge(x.n,28)}<span><b>${esc(bankOf(x.n))}</b><small>${brl0(x.open)}</small></span></button>`).join('')}</div>`:''}`;
+  h+='<div class="wallet">';
+  for(const n of names.filter(x=>x===sel)){
     const c=S.cards[n],I=invoices(n),open=I.inv[I.open]||0,[c1,c2]=cardColor(n);
     let futT=Object.values(I.fut).reduce((a,b)=>a+b,0);
     // o banco informa o total usado do limite (fatura atual + próximas): usa isso quando existe
@@ -725,30 +741,28 @@ function vCartoes(){
     const avail=c.avail!=null?Math.max(0,c.avail):Math.max(0,(c.limit||0)-open-futT);
     const pOpen=lim?Math.min(100,open/lim*100):0,pFut=lim?Math.min(100-pOpen,futT/lim*100):0;
     const [oy,om]=I.open.split('-').map(Number);const dueYM=c.due>c.close?I.open:shiftYM(I.open,1);
-    h+=`<section class="panel" style="--cc:${c1}"><div class="cw">
-      <div><div class="cc" style="--c1:${c1};--c2:${c2}">
+    h+=`<div class="cvis" style="--cc:${c1}"><div class="cc" style="--c1:${c1};--c2:${c2}">
         <div class="t"><b>${esc(n)}</b><span class="chipc" aria-hidden="true"></span></div>
         <div><small>Fatura aberta · ${ymLabel(I.open,1)}</small><div class="v">${brl(open)}</div></div>
         <div class="ccf"><span>Fecha dia ${c.close}</span><span>Vence ${pad(c.due)}/${dueYM.slice(5)}</span></div>
-      </div>
-      <div class="cpick"><button class="cpbtn" data-cp="${esc(n)}" aria-expanded="${!!S.cpOpen[n]}"><span class="sw sm" style="--a:${c1};--b:${c2}"></span>Cor do cartão: ${CARDP[cardColor(n)[2]][0]}<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="${S.cpOpen[n]?'M6 15l6-6 6 6':'M6 9l6 6 6-6'}"/></svg></button>
-      ${S.cpOpen[n]?`<div class="swatches" role="group" aria-label="Cor do cartão">${Object.entries(CARDP).map(([k,[lab,a,b]])=>`<button class="sw" style="--a:${a};--b:${b}" aria-label="${lab}" title="${lab}" aria-pressed="${cardColor(n)[2]===k}" data-ccolor="${esc(n)}|${k}"></button>`).join('')}</div>`:''}</div></div>
-      <div>
-        ${c.limit?`<h2>Limite</h2><div class="lim" role="img" aria-label="Uso do limite"><i style="width:${pOpen.toFixed(1)}%;background:${c1}"></i><i style="width:${pFut.toFixed(1)}%;background:color-mix(in srgb,${c1} 40%,transparent)"></i></div>
-        <div class="limleg"><div><i style="background:${c1}"></i>Fatura<b>${brl0(open)}</b></div><div><i style="background:color-mix(in srgb,${c1} 40%,transparent)"></i>Próximas<b>${brl0(futT)}</b></div><div><i style="background:var(--s2)"></i>Livre<b>${brl0(avail)}</b></div></div>`:`<h2>Limite</h2><p class="note">Informe o limite em “Ajustes do cartão” para ver quanto está livre.</p>`}
-        <h2 style="margin-top:20px">Faturas</h2><p class="sub">Toque num mês para ver o que vem nele</p>
+      </div></div>
+      <section class="panel"><div class="ph"><span class="phi">${HI('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>')}</span><div><h2>Limite</h2><p class="sub">${lim?`${brl0(lim)} no total`:'Não informado'}</p></div></div>
+        ${lim?`<div class="lim" role="img" aria-label="Uso do limite"><i style="width:${pOpen.toFixed(1)}%;background:${c1}"></i><i style="width:${pFut.toFixed(1)}%;background:color-mix(in srgb,${c1} 40%,transparent)"></i></div>
+        <div class="limleg"><div><i style="background:${c1}"></i>Fatura<b>${brl0(open)}</b></div><div><i style="background:color-mix(in srgb,${c1} 40%,transparent)"></i>Próximas<b>${brl0(futT)}</b></div><div><i style="background:var(--s2)"></i>Livre<b>${brl0(avail)}</b></div></div>`:`<p class="note">Informe o limite em “Ajustes do cartão” para ver quanto está livre.</p>`}
+      </section>
+      <section class="panel"><div class="ph"><span class="phi">${HI('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>')}</span><div><h2>Faturas</h2><p class="sub">Toque num mês para ver o que vem nele</p></div></div>
         <div class="fig sm" data-chart="inv" data-card="${esc(n)}"></div>
         ${invDetail(n)}
-      </div></div>
-      ${I.parc.length?`<button class="parch" data-parc="${esc(n)}" aria-expanded="${!!S.parcOpen[n]}"><span><b>Compras parceladas</b><span class="note">${I.parc.length} ${I.parc.length>1?'compras':'compra'} · faltam ${brl0(I.parc.reduce((a,p)=>a+p.v*p.left,0))}</span></span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="transition:transform .2s;${S.parcOpen[n]?'transform:rotate(180deg)':''}"><path d="M6 9l6 6 6-6"/></svg></button>${!S.parcOpen[n]?'':I.parc.map(p=>`<div class="parc"><span class="n">${esc(p.desc)}</span><span class="num">${brl(p.v)}<span class="note">/mês</span></span><div class="dots">${[...Array(p.of)].map((_,i)=>`<i class="${i<p.n?'on':''}"></i>`).join('')}</div><span class="note">${p.n} de ${p.of} · termina em ${ymLabel(p.end,1)}/${p.end.slice(2,4)}</span><span class="note num">faltam ${brl0(p.v*p.left)}</span></div>`).join('')}`:''}
-      <details class="adj"><summary>Ajustes do cartão</summary><div class="set">
+      </section>
+      ${I.parc.length?`<section class="panel pparc"><button class="parch" data-parc="${esc(n)}" aria-expanded="${!!S.parcOpen[n]}"><span><b>Compras parceladas</b><span class="note">${I.parc.length} ${I.parc.length>1?'compras':'compra'} · faltam ${brl0(I.parc.reduce((a,p)=>a+p.v*p.left,0))}</span></span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="transition:transform .2s;${S.parcOpen[n]?'transform:rotate(180deg)':''}"><path d="M6 9l6 6 6-6"/></svg></button>${!S.parcOpen[n]?'':I.parc.map(p=>`<div class="parc"><span class="n">${esc(p.desc)}</span><span class="num">${brl(p.v)}<span class="note">/mês</span></span><div class="dots">${[...Array(p.of)].map((_,i)=>`<i class="${i<p.n?'on':''}"></i>`).join('')}</div><span class="note">${p.n} de ${p.of} · termina em ${ymLabel(p.end,1)}/${p.end.slice(2,4)}</span><span class="note num">faltam ${brl0(p.v*p.left)}</span></div>`).join('')}</section>`:''}
+      <details class="panel adj2"><summary><span class="phi">${HI('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>')}</span><b>Ajustes do cartão</b><span class="note">Fechamento, vencimento, limite e cor</span></summary><div class="cpick"><button class="cpbtn" data-cp="${esc(n)}" aria-expanded="${!!S.cpOpen[n]}"><span class="sw sm" style="--a:${c1};--b:${c2}"></span>Cor do cartão: ${CARDP[cardColor(n)[2]][0]}<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="${S.cpOpen[n]?'M6 15l6-6 6 6':'M6 9l6 6 6-6'}"/></svg></button>
+      ${S.cpOpen[n]?`<div class="swatches" role="group" aria-label="Cor do cartão">${Object.entries(CARDP).map(([k,[lab,a,b]])=>`<button class="sw" style="--a:${a};--b:${b}" aria-label="${lab}" title="${lab}" aria-pressed="${cardColor(n)[2]===k}" data-ccolor="${esc(n)}|${k}"></button>`).join('')}</div>`:''}</div><div class="set">
         <label>Fecha dia<input type="number" min="1" max="31" inputmode="numeric" data-card="${esc(n)}" data-k="close" value="${c.close}"></label>
         <label>Vence dia<input type="number" min="1" max="31" inputmode="numeric" data-card="${esc(n)}" data-k="due" value="${c.due}"></label>
         <label>Nome<input type="text" data-rename="${esc(n)}" value="${esc(n)}" style="width:11em"></label>
         <label>Limite (R$)<input type="number" min="0" step="100" inputmode="decimal" data-card="${esc(n)}" data-k="limit" value="${c.limit||''}"></label>
         <button class="btn ghost" data-uncard="${esc(n)}">Não é cartão</button><button class="btn ghost danger" data-rmacc="${esc(n)}">Remover cartão</button>
-      </div></details>
-    </section>`;
+      </div></details>`;
   }
   h+='</div>';
   const pend=accs.filter(a=>!S.notCard[a]),plain=accs.filter(a=>S.notCard[a]);
@@ -1213,9 +1227,10 @@ async function aiCategorize(){
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
-  const el=e.target.closest('[data-sp],[data-fa],[data-cparc],[data-plain],[data-rmacc],[data-rmaccok],[data-catsel],[data-catall],[data-catext],[data-inv],[data-invall],[data-yr],[data-pickm],[data-cp],[data-tv],[data-flow],[data-fc],[data-fcmore],[data-parc],[data-intday],[data-paidinv],[data-mvinv],[data-unsub],[data-bud],[data-bstep],[data-bset],[data-savebud],[data-rmbud],[data-pick],[data-ccolor],[data-setm],[data-act],[data-tab],[data-tx],[data-close],[data-ask],[data-savetx],[data-deltx],[data-mkcard],[data-uncard]');if(!el)return;
+  const el=e.target.closest('[data-csel],[data-sp],[data-fa],[data-cparc],[data-plain],[data-rmacc],[data-rmaccok],[data-catsel],[data-catall],[data-catext],[data-inv],[data-invall],[data-yr],[data-pickm],[data-cp],[data-tv],[data-flow],[data-fc],[data-fcmore],[data-parc],[data-intday],[data-paidinv],[data-mvinv],[data-unsub],[data-bud],[data-bstep],[data-bset],[data-savebud],[data-rmbud],[data-pick],[data-ccolor],[data-setm],[data-act],[data-tab],[data-tx],[data-close],[data-ask],[data-savetx],[data-deltx],[data-mkcard],[data-uncard]');if(!el)return;
   if(el.dataset.close!==undefined&&e.target!==el&&el.classList.contains('ov'))return;
   const a=el.dataset.act;
+  if(el.dataset.csel!==undefined){S.cardSel=el.dataset.csel;render();return}
   if(el.dataset.sp!==undefined){S.showParc=el.dataset.sp==='1';render();return}
   if(el.dataset.fa!==undefined){S.fa=el.dataset.fa;render();return}
   if(el.dataset.cparc!==undefined){S.cParc=el.dataset.cparc==='1';try{localStorage.setItem('tostao.cparc',S.cParc?'1':'')}catch(e){}render();return}
