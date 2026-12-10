@@ -86,6 +86,10 @@ h2{font-size:19px;letter-spacing:-.01em;margin:0 0 4px;line-height:1.2}
 .fcv em{font-style:normal;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:color-mix(in srgb,#9b5cf6 22%,transparent);color:#c7a6ff}.fcv em.w{background:color-mix(in srgb,var(--warn) 20%,transparent);color:var(--warn)}
 .bbadge{width:var(--bs);height:var(--bs);border-radius:12px;background:var(--bb);color:var(--bf);display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:calc(var(--bs)*.36);letter-spacing:-.02em;flex:none;border:1px solid rgba(255,255,255,.08)}
 @media (min-width:900px){.fcard{flex-basis:calc(50% - 5px)}}
+.dayc{padding:4px 16px;margin-top:10px}.dayc .day{border-bottom:0;padding:12px 0 2px;color:var(--ink);font-size:14px}.dayc .day .num{color:var(--mute)}
+.dayc .tx:last-of-type{border-bottom:0}.dayc .introw{border-top:1px solid var(--line)}
+.tx .m{display:flex;align-items:center;gap:6px}.tx .m>span:last-child{overflow:hidden;text-overflow:ellipsis}.tx .m .bbadge{border-radius:5px;border:0}
+.kic{display:flex!important;align-items:center;gap:6px}.kic svg{flex:none}
 .kpi{background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:12px 14px;min-width:0;overflow:hidden}
 .kpi small{font-size:13px;color:var(--mute);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kpi b{font-size:clamp(15px,4.4vw,20px);white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -201,9 +205,9 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(9,9
 .empty{padding:30px 0;color:var(--mute);text-align:center}
 .demo{font-size:13px;padding:9px max(4vw,14px);background:var(--s1);color:var(--mute);border-bottom:1px solid var(--line)}
 .demo button{background:none;border:0;color:var(--ac);font-weight:700;text-decoration:underline;padding:0;font-size:13px}
-.seg{display:flex;background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:4px;gap:4px;margin:8px 0 12px}
+.seg{display:flex;background:var(--s2);border:0;border-radius:14px;padding:4px;gap:4px;margin:8px 0 12px}
 .seg button{flex:1;min-height:40px;border:0;border-radius:10px;background:none;color:var(--mute);font-weight:700;font-size:14px;white-space:nowrap}
-.seg button[aria-selected=true],.seg button[aria-pressed=true]{background:var(--s2);color:var(--ink)}
+.seg button[aria-selected=true],.seg button[aria-pressed=true]{background:var(--line);color:var(--ink)}
 .seg.sm{margin:0;flex:1 1 240px}
 .kpis.two{grid-template-columns:repeat(2,minmax(0,1fr));margin:0 0 12px}
 .srch{display:flex;align-items:center;gap:8px;background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:0 12px;color:var(--mute)}
@@ -280,8 +284,6 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(9,9
 .introw{display:flex;width:100%;align-items:center;gap:12px;padding:12px 0;border:0;border-top:1px dashed var(--line);background:none;color:var(--mute);font:inherit;text-align:left;cursor:pointer}
 .introw>span:nth-child(2){flex:1;display:flex;flex-direction:column;gap:2px;font-size:14px}.introw small{font-size:12px;opacity:.8}.introw .chev{font-size:13px;font-weight:600;color:var(--ink)}.introw .ico{opacity:.7}
 .fhead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.ftot{font-size:22px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.frow{display:flex;width:100%;align-items:center;gap:12px;padding:12px 0;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
-.frow i{width:10px;height:28px;border-radius:4px;flex:none}.frow span{flex:1;display:flex;flex-direction:column;gap:2px;font-weight:600}.frow small{color:var(--mute);font-weight:500;font-size:13px}.frow b{font-variant-numeric:tabular-nums}
 .carousel{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:0 calc(-1*max(4vw,14px));padding:0 max(4vw,14px)}
 .carousel::-webkit-scrollbar{display:none}.carousel>.slide{flex:0 0 100%;scroll-snap-align:center;margin:0;min-width:0}
 .cdots{display:flex;justify-content:center;gap:6px;margin:10px 0 4px}.cdots i{width:6px;height:6px;border-radius:9px;background:var(--line);transition:.2s}.cdots i.on{width:18px;background:var(--ink)}
@@ -792,7 +794,7 @@ function vTransacoes(){
   const accs=[...new Set(S.txs.map(t=>bankOf(t.account)))].sort();
   const outros=S.txs.filter(t=>t.cat==='Outros'&&!hiddenTx(t)).length;
   let h=`<section class="hero" style="padding-bottom:4px"><div class="hrow sp"><h2 style="font-size:24px">Transações</h2>${S.tv==='subs'?'':mchip()}</div></section>${seg}
-  <div class="kpis two"><div class="kpi"><small>Entradas</small><b class="pos">${brl(inc)}</b></div><div class="kpi"><small>Saídas</small><b>${brl(out)}</b></div></div>
+  <div class="kpis two"><div class="kpi"><small class="kic">${HI('<circle cx="12" cy="12" r="9"/><path d="M12 16V8M8.5 11.5L12 8l3.5 3.5"/>')}Entradas</small><b class="pos">${brl(inc)}</b></div><div class="kpi"><small class="kic">${HI('<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8.5 12.5L12 16l3.5-3.5"/>')}Saídas</small><b>${brl(out)}</b></div></div>
   ${parcM.length&&S.month>=TODAY.slice(0,7)?`<button class="parct" data-act="toggleparc" aria-pressed="${!!S.showParc}"><span><b>Parcelas de compras antigas</b><span class="note">${parcM.length} ${parcM.length>1?'parcelas':'parcela'} · ${brl(parcV)} ${S.showParc?'· somando nas saídas':'· fora das saídas'}</span></span><span class="sw" aria-hidden="true"><i></i></span></button>`:''}
   <div class="srch"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" type="search" placeholder="Buscar em ${ymLabel(S.month,1)}" value="${esc(S.q)}" aria-label="Buscar"></div>
   <div class="frow">
@@ -803,20 +805,20 @@ function vTransacoes(){
   <div class="acts txa" style="margin:4px 0 2px"><button class="btn" data-act="addtx">+ Lançar gasto</button><button class="btn ghost quiet" data-act="sync" title="Última sincronização: ${ago(S.lastSync)}"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/></svg><span class="lbl">Bancos · </span>${ago(S.lastSync)}</button><button class="btn ghost quiet" data-act="import" title="Importar extrato" aria-label="Importar extrato"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="lbl">Importar extrato</span></button>${SAMPLE&&outros?`<button class="btn ghost quiet" data-act="aicat" aria-label="Organizar Outros com IA" title="${outros} em Outros no total"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></svg><span class="lbl">Organizar “Outros”</span></button>`:''}${SAMPLE?`<button class="btn ghost quiet icon-only" data-act="ainames" title="Arrumar nomes com IA" aria-label="Arrumar nomes com IA"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></svg></button>`:''}</div>`;
   if(!list.length)return h+'<section class="panel"><p class="empty">Nada por aqui com esses filtros.</p></section>';
   const days={};for(const t of list)(days[t.date]||(days[t.date]=[])).push(t);
-  h+='<section class="panel txp">';
   const INTC=new Set(['Fatura do cartão','Entre contas']),groupInt=!INTC.has(S.fc);
   for(const [d,all] of Object.entries(days)){
     // movimentações entre contas e pagamentos de fatura: viram uma linha só no dia (não são gasto nem receita)
     const ints=groupInt?all.filter(t=>INTC.has(t.cat)):[],arr=groupInt?all.filter(t=>!INTC.has(t.cat)):all;
     const tot=arr.reduce((a,t)=>a+t.amount,0),open=!!(S.intOpen||{})[d];
-    h+=`<div class="day"><span>${relDay(d)}</span><span class="num">${arr.length?brl(tot):''}</span></div>`;
+    h+=`<section class="panel dayc"><div class="day"><span>${relDay(d)}</span><span class="num">${arr.length?brl(tot):''}</span></div>`;
     for(const t of arr.concat(open?ints:[])){
       const sub=sk.has(normKey(t.desc));
-      h+=`<button class="tx" data-tx="${esc(t.id)}"><span class="ico" style="--c:${CATS[t.cat]||'#6b6e75'}">${icon(t.cat)}</span><span><div class="d">${esc(dn(t.desc))}</div><div class="m">${esc(t.cat)} · ${esc(t.account)}</div>${t.inst||sub?`<div class="tags">${t.inst?`<span class="tag">${t.inst.n}/${t.inst.of}</span>`:''}${t.proj?'<span class="tag">Prevista</span>':''}${sub?'<span class="tag sub">Assinatura</span>':''}</div>`:''}</span><span class="num amt ${t.amount>0?'pos':''}">${t.amount>0?'+ ':''}${brl(Math.abs(t.amount))}</span></button>`;
+      h+=`<button class="tx" data-tx="${esc(t.id)}"><span class="ico" style="--c:${CATS[t.cat]||'#6b6e75'}">${icon(t.cat)}</span><span><div class="d">${esc(dn(t.desc))}</div><div class="m">${bankBadge(t.account,16)}<span>${esc(t.cat)} · ${esc(t.account)}</span></div>${t.inst||sub?`<div class="tags">${t.inst?`<span class="tag">${t.inst.n}/${t.inst.of}</span>`:''}${t.proj?'<span class="tag">Prevista</span>':''}${sub?'<span class="tag sub">Assinatura</span>':''}</div>`:''}</span><span class="num amt ${t.amount>0?'pos':''}">${t.amount>0?'+ ':''}${brl(Math.abs(t.amount))}</span></button>`;
     }
     if(ints.length)h+=`<button class="introw" data-intday="${d}" aria-expanded="${open}"><span class="ico" style="--c:#4b5563">${icon('Entre contas')}</span><span>${ints.length} ${ints.length>1?'movimentações':'movimentação'} entre contas e faturas<small>Não contam como gasto nem receita</small></span><span class="chev">${open?'Ocultar':'Ver'}</span></button>`;
+    h+='</section>';
   }
-  return h+'</section>';
+  return h;
 }
 function vSubs(){
   const all=subscriptions(),act=all.filter(s=>s.active),subs=act.filter(s=>!s.fixed),fixed=act.filter(s=>s.fixed),old=all.filter(s=>!s.active);
