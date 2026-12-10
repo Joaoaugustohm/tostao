@@ -54,7 +54,7 @@ h2{font-size:19px;letter-spacing:-.01em;margin:0 0 4px;line-height:1.2}
 .pill{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:700;padding:4px 10px;border-radius:99px;white-space:nowrap}
 .pill.up{background:rgba(255,107,107,.14);color:var(--red)}.pill.down{background:rgba(61,220,151,.14);color:var(--pos)}
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 4px}
-.kpi{background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.kpi{background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:12px 14px;min-width:0;overflow:hidden}
 .kpi small{font-size:13px;color:var(--mute);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kpi b{font-size:clamp(15px,4.4vw,20px);white-space:nowrap;font-variant-numeric:tabular-nums}
 .fig{position:relative;min-height:190px}
@@ -243,7 +243,7 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;background:rgba(9,9
 .brk>div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}.brk>div span{color:var(--mute)}.brk .tot{border-bottom:0;font-size:17px}.brk .tot span{color:var(--ink);font-weight:700}
 .balhero{display:block;width:100%;padding:0;margin:0;border:0;background:none;color:inherit;text-align:left;font:inherit;cursor:pointer}
 .balch{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:14px;color:var(--mute)}.balch b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
-.kdiff{display:block;margin-top:4px;font-size:12px;font-weight:700;white-space:nowrap}.kdiff.down{color:var(--pos)}.kdiff.up{color:var(--red)}
+.kdiff{display:block;margin-top:4px;font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.kdiff.down{color:var(--pos)}.kdiff.up{color:var(--red)}
 .introw{display:flex;width:100%;align-items:center;gap:12px;padding:12px 0;border:0;border-top:1px dashed var(--line);background:none;color:var(--mute);font:inherit;text-align:left;cursor:pointer}
 .introw>span:nth-child(2){flex:1;display:flex;flex-direction:column;gap:2px;font-size:14px}.introw small{font-size:12px;opacity:.8}.introw .chev{font-size:13px;font-weight:600;color:var(--ink)}.introw .ico{opacity:.7}
 .fhead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.ftot{font-size:22px;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -631,7 +631,7 @@ function vInicio(){
     <div class="kpis">
       <div class="kpi"><small>Receitas</small><b>${brl0(s.inc)}</b></div>
       ${(()=>{const L=cashLeft(ym);return `<button class="kpi kbtn" data-act="sobra"><small>Sobra</small><b class="${L.left<0?'':'pos'}" style="${L.left<0?'color:var(--red)':''}">${brl0(L.left)}</b><span class="kdiff" style="color:var(--mute);font-weight:500">após faturas</span></button>`})()}
-      <div class="kpi"><small>Gastos ${ymLabel(ym,1)}</small><b>${brl0(wp.exp)}</b>${wp.exp>0.5?`<span class="kdiff" style="color:var(--mute);font-weight:500">Cartão ${brl0(wp.cc)} · Pix ${brl0(wp.cash)}</span>`:dNew!==null?`<span class="kdiff ${dNew>0?'up':'down'}">${dNew>0?'↑':'↓'} ${Math.abs(dNew).toFixed(0)}% vs ${ymLabel(shiftYM(ym,-1),1)}</span>`:''}</div>
+      <div class="kpi"><small>Gastos ${ymLabel(ym,1)}</small><b>${brl0(wp.exp)}</b>${wp.exp>0.5?`<span class="kdiff" style="color:var(--mute);font-weight:500">Cartão ${brl0(wp.cc)}</span><span class="kdiff" style="color:var(--mute);font-weight:500;margin-top:1px">Pix ${brl0(wp.cash)}</span>`:dNew!==null?`<span class="kdiff ${dNew>0?'up':'down'}">${dNew>0?'↑':'↓'} ${Math.abs(dNew).toFixed(0)}% vs ${ymLabel(shiftYM(ym,-1),1)}</span>`:''}</div>
     </div>
   </section>
   <div class="carousel" id="hcar"><section class="panel slide"><h2>Gasto acumulado</h2><p class="sub">Dia a dia, comparado com ${ymLabel(shiftYM(ym,-1),1)}</p>
