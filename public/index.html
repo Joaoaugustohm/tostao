@@ -463,7 +463,7 @@ function loadDemo(){S.demo=true;S.txs=demoData();S.cards={'Cartão Nubank':{clos
 
 /* ---------- storage: private per-person docs in the artifact db, else this browser ---------- */
 let SB=null,UID=null,MODE='mem',savedTx=new Map(),savedSettings='',saving=Promise.resolve();
-const settingsObj=()=>({budgets:S.budgets,cards:S.demo?(S.srvCards||{}):S.cards,rules:S.rules,balances:S.demo?(S.srvBalances||{}):S.balances,subIgnore:S.subIgnore,subForce:S.subForce,notCard:S.notCard,removedAcc:S.removedAcc,owner:S.owner||null,names:S.names||{},ignored:S.ignored||{},paidInv:S.paidInv||{},movedInv:Object.fromEntries(S.txs.filter(t=>t.moved).map(t=>[t.id,t.moved])),lastSync:S.lastSync||null,v:2});
+const settingsObj=()=>({budgets:S.budgets,cards:S.demo?(S.srvCards||{}):S.cards,rules:S.rules,balances:S.demo?(S.srvBalances||{}):S.balances,subIgnore:S.subIgnore,subForce:S.subForce,notCard:S.notCard,removedAcc:S.removedAcc,owner:S.owner||null,names:S.names||{},ignored:S.ignored||{},paidInv:S.paidInv||{},movedInv:Object.fromEntries(S.txs.filter(t=>t.moved).map(t=>[t.id,t.moved])),lastSync:S.lastSync||null,banks:S.banks||{},v:2});
 const txRow=t=>({user_id:UID,id:t.id,date:t.date,description:t.desc,amount:t.amount,account:t.account,cat:t.cat,inst:t.inst||null,manual:!!t.manual,source:t.source||'app',bill:t.bill||null});
 function persist(){saving=saving.then(doPersist).catch(e=>{console.error(e);toast('Não consegui salvar agora. Verifique a internet.')})}
 async function doPersist(){
@@ -472,7 +472,7 @@ async function doPersist(){
   if(st!==savedSettings){
     const {data:sv}=await SB.from('settings').select('data').eq('user_id',UID).maybeSingle();
     const d=sv&&sv.data;
-    if(d&&d.lastSync&&(!S.lastSync||d.lastSync>S.lastSync)){S.lastSync=d.lastSync;S.srvCards=d.cards||S.srvCards;S.srvBalances=d.balances||S.srvBalances;if(!S.demo){S.balances=d.balances||S.balances;for(const [n,c] of Object.entries(d.cards||{})){if(!S.cards[n])S.cards[n]=c;else{for(const f of ['bills','avail','cur','at','limit'])if(c[f]!=null)S.cards[n][f]=c[f]}}}st=JSON.stringify(settingsObj())}const {error}=await SB.from('settings').upsert({user_id:UID,data:JSON.parse(st),updated_at:new Date().toISOString()});if(error)throw error;savedSettings=st}
+    if(d&&d.lastSync&&(!S.lastSync||d.lastSync>S.lastSync)){S.lastSync=d.lastSync;S.banks=d.banks||S.banks;S.srvCards=d.cards||S.srvCards;S.srvBalances=d.balances||S.srvBalances;if(!S.demo){S.balances=d.balances||S.balances;for(const [n,c] of Object.entries(d.cards||{})){if(!S.cards[n])S.cards[n]=c;else{for(const f of ['bills','avail','cur','at','limit'])if(c[f]!=null)S.cards[n][f]=c[f]}}}st=JSON.stringify(settingsObj())}const {error}=await SB.from('settings').upsert({user_id:UID,data:JSON.parse(st),updated_at:new Date().toISOString()});if(error)throw error;savedSettings=st}
   if(S.demo)return;
   const cur=new Map(S.txs.map(t=>[t.id,t])),up=[];
   for(const [id,t] of cur){const r=txRow(t),j=JSON.stringify(r);if(savedTx.get(id)!==j)up.push([r,j])}
@@ -486,7 +486,7 @@ async function loadData(){
   if(e1)throw e1;
   const d=(st&&st.data)||{};
   S.srvCards=d.cards||{};S.srvBalances=d.balances||{};
-  S.budgets=d.budgets||{};S.cards=d.cards||{};S.rules=d.rules||{};S.balances=d.balances||{};S.subIgnore=d.subIgnore||{};S.names=d.names||{};S.ignored=d.ignored||{};S.paidInv=d.paidInv||{};S.movedInv=d.movedInv||{};S.subForce=d.subForce||{};S.notCard=d.notCard||{};S.removedAcc=d.removedAcc||{};S.lastSync=d.lastSync||null;S.budgetsDemo=false;S.owner=(d.ownerName&&TC.ownerFrom(d.ownerName))||d.owner||null;
+  S.budgets=d.budgets||{};S.cards=d.cards||{};S.rules=d.rules||{};S.balances=d.balances||{};S.subIgnore=d.subIgnore||{};S.names=d.names||{};S.ignored=d.ignored||{};S.paidInv=d.paidInv||{};S.movedInv=d.movedInv||{};S.subForce=d.subForce||{};S.notCard=d.notCard||{};S.removedAcc=d.removedAcc||{};S.lastSync=d.lastSync||null;S.banks=d.banks||{};S.budgetsDemo=false;S.owner=(d.ownerName&&TC.ownerFrom(d.ownerName))||d.owner||null;
   savedSettings=JSON.stringify(settingsObj());
   const rows=[];
   for(let from=0;;from+=1000){const {data,error}=await SB.from('transactions').select('id,date,description,amount,account,cat,inst,manual,source,bill').eq('user_id',UID).order('date',{ascending:false}).range(from,from+999);if(error)throw error;rows.push(...data);if(data.length<1000)break}
@@ -1203,6 +1203,10 @@ function toolsFor(){
         proximasFaturas:F.list.map(f=>({cartao:f.n,valor:r2(f.v),vence:f.due,situacao:f.st})),totalProximasFaturas:r2(F.total),
         mes:{receitas:W.inc,despesasComParcelas:W.exp,podeGastarAteIgualarReceita:r2(W.inc-W.exp)},
         explicacao:'Para não ficar negativo nas contas: o limite é sobraDepoisDasFaturasDoMes (saldo menos faturas que vencem neste mês e ainda não foram pagas). Compras no cartão agora caem na próxima fatura (proximasFaturas), que será paga com a receita do próximo mês.'}}},
+   {name:'atualizacao_bancos',description:'Quando cada banco conectado (Meu Pluggy) atualizou os dados pela última vez, o status da conexão, a próxima atualização automática e a última vez que o app sincronizou. Use para perguntas como "quando o Nubank atualizou", "os dados estão atualizados", "por que não apareceu meu gasto".',inputSchema:{type:'object',properties:{}},
+    execute:()=>{const f=x=>x?new Date(x).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):null;
+      return{agora:f(new Date().toISOString()),ultimaSincronizacaoDoApp:f(S.lastSync),bancos:Object.entries(S.banks||{}).map(([b,x])=>({banco:b,atualizadoEm:f(x.atualizado),status:x.status,proximaAtualizacaoAutomatica:f(x.proxima),erro:x.erro,contas:x.contas})),
+        obs:Object.keys(S.banks||{}).length?'Horários no fuso de Brasília. O Pluggy atualiza cada banco sozinho mais ou menos uma vez por dia; gastos de hoje podem só aparecer na próxima atualização.':'Ainda sem dados: aparecem depois da próxima sincronização.'}}},
    {name:'faturas_cartao',description:'Faturas dos cartões: fatura aberta, histórico, parcelas futuras e limite.',inputSchema:{type:'object',properties:{}},
     execute:()=>Object.keys(S.cards).map(n=>{const I=invoices(n),c=S.cards[n];return{cartao:n,fechaDia:c.close,venceDia:c.due,limite:c.limit||null,faturaAberta:{mes:I.open,total:r2(I.inv[I.open]||0)},historico:Object.entries(I.inv).sort().slice(-6).map(([k,v])=>({mes:k,total:r2(v)})),parcelasFuturasPorMes:Object.entries(I.fut).sort().map(([k,v])=>({mes:k,total:r2(v)})),compras_parceladas:I.parc.slice(0,15)}})}
   ];
