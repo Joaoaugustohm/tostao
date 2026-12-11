@@ -197,7 +197,9 @@ async function runSync(uid, days, refresh = false) { // itens do Meu Pluggy não
     const accs = (await P(key, `/accounts?itemId=${encodeURIComponent(item)}`)).results || [];
     const names = accountNames(accs);
     if (it) { // quando o Pluggy atualizou esse banco pela última vez (o Assistente responde com isso)
-      const bn = (it.connector && it.connector.name) || (accs[0] && (accs[0].marketingName || accs[0].name)) || item;
+      // no Meu Pluggy o conector se chama "MeuPluggy" para todos: o nome do banco vem das contas ("Nubank conta" → "Nubank")
+      const an = accs.map((a) => String(names[a.id] || '').replace(/\s+(conta|cartão)$/i, '')).filter(Boolean);
+      const bn = an[0] || (it.connector && it.connector.name) || item;
       banks[bn] = { atualizado: it.lastUpdatedAt || null, status: it.status || null, proxima: it.nextAutoSyncAt || null, erro: (it.error && (it.error.code || it.error.message)) || null, contas: accs.map((a) => names[a.id]) };
     }
     for (const acc of accs) {
@@ -308,7 +310,7 @@ async function runSync(uid, days, refresh = false) { // itens do Meu Pluggy não
   console.log('faturas', JSON.stringify({ comFatura: rows.filter(r => r.bill).length, atualizadas: faturadas }));
   const now = new Date().toISOString();
   const fresh = await db.getSettings(uid); // relê para não apagar algo que o app salvou no meio do caminho
-  await db.saveSettings(uid, { ...fresh, ownerName: ownerName || fresh.ownerName || '', owner, cards: { ...(fresh.cards || {}), ...cards }, balances, banks: { ...(fresh.banks || {}), ...banks }, lastSync: now, lastSyncNew: novas });
+  await db.saveSettings(uid, { ...fresh, ownerName: ownerName || fresh.ownerName || '', owner, cards: { ...(fresh.cards || {}), ...cards }, balances, banks, lastSync: now, lastSyncNew: novas });
   return { ok: true, novas, lidas: rows.length, contas: report, desde: from, em: now };
 }
 

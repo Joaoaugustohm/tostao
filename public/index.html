@@ -1203,10 +1203,14 @@ function toolsFor(){
         proximasFaturas:F.list.map(f=>({cartao:f.n,valor:r2(f.v),vence:f.due,situacao:f.st})),totalProximasFaturas:r2(F.total),
         mes:{receitas:W.inc,despesasComParcelas:W.exp,podeGastarAteIgualarReceita:r2(W.inc-W.exp)},
         explicacao:'Para não ficar negativo nas contas: o limite é sobraDepoisDasFaturasDoMes (saldo menos faturas que vencem neste mês e ainda não foram pagas). Compras no cartão agora caem na próxima fatura (proximasFaturas), que será paga com a receita do próximo mês.'}}},
-   {name:'atualizacao_bancos',description:'Quando cada banco conectado (Meu Pluggy) atualizou os dados pela última vez, o status da conexão, a próxima atualização automática e a última vez que o app sincronizou. Use para perguntas como "quando o Nubank atualizou", "os dados estão atualizados", "por que não apareceu meu gasto".',inputSchema:{type:'object',properties:{}},
-    execute:()=>{const f=x=>x?new Date(x).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):null;
-      return{agora:f(new Date().toISOString()),ultimaSincronizacaoDoApp:f(S.lastSync),bancos:Object.entries(S.banks||{}).map(([b,x])=>({banco:b,atualizadoEm:f(x.atualizado),status:x.status,proximaAtualizacaoAutomatica:f(x.proxima),erro:x.erro,contas:x.contas})),
-        obs:Object.keys(S.banks||{}).length?'Horários no fuso de Brasília. O Pluggy atualiza cada banco sozinho mais ou menos uma vez por dia; gastos de hoje podem só aparecer na próxima atualização.':'Ainda sem dados: aparecem depois da próxima sincronização.'}}},
+   {name:'atualizacao_bancos',description:'Quando cada banco conectado atualizou hoje e a previsão dos que ainda não atualizaram. Traz o campo respostaPronta: responda EXATAMENTE com ele, sem acrescentar nada. Use para "quando atualizou", "os dados estão atualizados", "por que não apareceu meu gasto".',inputSchema:{type:'object',properties:{}},
+    execute:()=>{const tz={timeZone:'America/Sao_Paulo'},dia=x=>new Date(x).toLocaleDateString('sv-SE',tz),hora=x=>new Date(x).toLocaleTimeString('pt-BR',{...tz,hour:'2-digit',minute:'2-digit'}),hoje=dia(Date.now());
+      const B=Object.entries(S.banks||{});if(!B.length)return{respostaPronta:'Ainda não tenho os horários dos bancos. Toque em Sincronizar em Transações e pergunte de novo.'};
+      const ok=B.filter(([,x])=>x.atualizado&&dia(x.atualizado)===hoje),no=B.filter(([,x])=>!(x.atualizado&&dia(x.atualizado)===hoje));
+      const prev=x=>x.proxima?(dia(x.proxima)===hoje?'previsão '+hora(x.proxima):'previsão '+new Date(x.proxima).toLocaleDateString('pt-BR',{...tz,day:'2-digit',month:'2-digit'})+' '+hora(x.proxima)):'sem previsão';
+      const out=[];if(ok.length)out.push('**Atualizou hoje**\n'+ok.map(([b,x])=>`- ${b} às ${hora(x.atualizado)}`).join('\n'));
+      if(no.length)out.push('**Ainda não atualizou**\n'+no.map(([b,x])=>`- ${b} (${x.erro?'erro na conexão':prev(x)})`).join('\n'));
+      return{respostaPronta:out.join('\n\n')}}},
    {name:'faturas_cartao',description:'Faturas dos cartões: fatura aberta, histórico, parcelas futuras e limite.',inputSchema:{type:'object',properties:{}},
     execute:()=>Object.keys(S.cards).map(n=>{const I=invoices(n),c=S.cards[n];return{cartao:n,fechaDia:c.close,venceDia:c.due,limite:c.limit||null,faturaAberta:{mes:I.open,total:r2(I.inv[I.open]||0)},historico:Object.entries(I.inv).sort().slice(-6).map(([k,v])=>({mes:k,total:r2(v)})),parcelasFuturasPorMes:Object.entries(I.fut).sort().map(([k,v])=>({mes:k,total:r2(v)})),compras_parceladas:I.parc.slice(0,15)}})}
   ];
