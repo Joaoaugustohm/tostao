@@ -7,7 +7,7 @@
       "includeFiles": "public/categorize.js"
     },
     "api/chat.js": {
-      "maxDuration": 30
+      "maxDuration": 60
     }
   },
   "crons": [

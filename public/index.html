@@ -1195,6 +1195,14 @@ function toolsFor(){
    {name:'assinaturas',description:'Assinaturas e contas fixas recorrentes detectadas (a mesma lista da aba Transações → Assinaturas e fixos): nome, valor mensal, conta/cartão, próxima cobrança prevista, se aumentou de preço, e o total mensal/anual. Use SEMPRE esta ferramenta para perguntas sobre assinaturas, serviços recorrentes ou gastos fixos.',inputSchema:{type:'object',properties:{}},
     execute:()=>{const all=subscriptions(),act=all.filter(s=>s.active),subs=act.filter(s=>!s.fixed),fixed=act.filter(s=>s.fixed),m=s=>({nome:s.name,valorMensal:r2(s.v),conta:s.acc,categoria:s.cat,proximaCobranca:s.next,mesesSeguidos:s.months,aumento:s.up?r2(s.up):0});
       return{assinaturas:subs.map(m),totalAssinaturasMes:r2(subs.reduce((a,s)=>a+s.v,0)),totalAssinaturasAno:r2(subs.reduce((a,s)=>a+s.v,0)*12),contasFixas:fixed.map(m),totalFixasMes:r2(fixed.reduce((a,s)=>a+s.v,0)),semCobrancaRecente:all.filter(s=>!s.active).map(s=>s.name)}}},
+   {name:'situacao_atual',description:'Situação do dinheiro agora: saldo nas contas, faturas a pagar (valor, vencimento, se já foi paga), quanto sobra nas contas depois das faturas deste mês, e receita x despesas do mês (com parcelas). Use SEMPRE para perguntas como "quanto posso gastar", "vou ficar negativo", "quanto sobra", "consigo pagar".',inputSchema:{type:'object',properties:{}},
+    execute:()=>{const L=cashLeft(CUR),F=billsToPay();PARC_FORCE=true;const W=stats(CUR);PARC_FORCE=null;
+      return{hoje:TODAY,saldoNasContas:L.saldo,contas:L.bal.map(([a,v])=>({conta:a,saldo:r2(+v)})),
+        faturasDoMes:L.fat.map(f=>({cartao:f.n,vence:f.due,valor:f.v,paga:!!f.pago,falta:f.pago?0:f.falta})),
+        sobraDepoisDasFaturasDoMes:L.left,
+        proximasFaturas:F.list.map(f=>({cartao:f.n,valor:r2(f.v),vence:f.due,situacao:f.st})),totalProximasFaturas:r2(F.total),
+        mes:{receitas:W.inc,despesasComParcelas:W.exp,podeGastarAteIgualarReceita:r2(W.inc-W.exp)},
+        explicacao:'Para não ficar negativo nas contas: o limite é sobraDepoisDasFaturasDoMes (saldo menos faturas que vencem neste mês e ainda não foram pagas). Compras no cartão agora caem na próxima fatura (proximasFaturas), que será paga com a receita do próximo mês.'}}},
    {name:'faturas_cartao',description:'Faturas dos cartões: fatura aberta, histórico, parcelas futuras e limite.',inputSchema:{type:'object',properties:{}},
     execute:()=>Object.keys(S.cards).map(n=>{const I=invoices(n),c=S.cards[n];return{cartao:n,fechaDia:c.close,venceDia:c.due,limite:c.limit||null,faturaAberta:{mes:I.open,total:r2(I.inv[I.open]||0)},historico:Object.entries(I.inv).sort().slice(-6).map(([k,v])=>({mes:k,total:r2(v)})),parcelasFuturasPorMes:Object.entries(I.fut).sort().map(([k,v])=>({mes:k,total:r2(v)})),compras_parceladas:I.parc.slice(0,15)}})}
   ];
@@ -1212,7 +1220,7 @@ Contas: ${[...new Set(S.txs.map(t=>t.account))].join(', ')||'nenhuma'}. Cartões
   prev=prev.map(m=>m.role==='tool'?{...m,content:String(m.content).slice(0,4000)}:m);
   const hist=[...prev,{role:'user',content:ctx+'\n\nPergunta: '+text.trim()}];
   try{
-    const res=await SAMPLE(hist,{tools:toolsFor(),cache:false,onText:({text})=>{msg.content=text;const c=document.getElementById('chat');if(c&&S.tab==='chat'){c.lastElementChild.innerHTML=md(text);const sc=document.getElementById('chatscroll');if(sc&&sc.scrollHeight-sc.scrollTop-sc.clientHeight<160)sc.scrollTop=sc.scrollHeight}}});
+    let res;try{res=await SAMPLE(hist,{tools:toolsFor(),cache:false,onText:({text})=>{msg.content=text;const c=document.getElementById('chat');if(c&&S.tab==='chat'){c.lastElementChild.innerHTML=md(text);const sc=document.getElementById('chatscroll');if(sc&&sc.scrollHeight-sc.scrollTop-sc.clientHeight<160)sc.scrollTop=sc.scrollHeight}}});}catch(e){if(!(e&&e.code==='rate_limited'))throw e;msg.content='A IA está ocupada, tentando de novo…';render();await new Promise(r=>setTimeout(r,8000));res=await SAMPLE(hist,{tools:toolsFor(),cache:false,onText:({text})=>{msg.content=text;const c=document.getElementById('chat');if(c&&S.tab==='chat'){c.lastElementChild.innerHTML=md(text);const sc=document.getElementById('chatscroll');if(sc&&sc.scrollHeight-sc.scrollTop-sc.clientHeight<160)sc.scrollTop=sc.scrollHeight}}});}
     msg.content=res.text||msg.content||'Sem resposta.';
     if(res.msgs){const ms=res.msgs.slice();ms[prev.length]={role:'user',content:text.trim()};S.chatMsgs=ms}
   }catch(e){msg.content=e&&e.code==='rate_limited'?'Muitas perguntas seguidas. Tente de novo em instantes.':e&&e.code==='not_granted'?'O chat precisa da sua permissão para usar o Claude.':'Não consegui responder agora.'+(e&&e.text?'\n\n'+e.text:'')}

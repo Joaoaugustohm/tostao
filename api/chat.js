@@ -44,25 +44,40 @@ module.exports = async (req, res) => {
     }));
     const base = (process.env.AI_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/$/, '');
     const model = (process.env.AI_MODEL || 'openai/gpt-oss-120b').trim();
-    const payload = { model, temperature: 0.3, messages: [{ role: 'system', content: SYSTEM }, ...cleanMessages(body.messages)] };
-    if (/gpt-oss/.test(model)) { payload.reasoning_effort = 'high'; } // pensa mais antes de responder
-    if (tools.length) { payload.tools = tools; payload.tool_choice = 'auto'; }
-
-    const r = await fetch(`${base}/chat/completions`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-      body: JSON.stringify(payload),
-    });
-    const text = await r.text();
-    let j; try { j = JSON.parse(text); } catch { j = null; }
-    if (!r.ok) {
-      const msg = (j && j.error && (j.error.message || j.error)) || text.slice(0, 200);
-      throw new HttpError(r.status === 429 ? 429 : 502, r.status === 429 ? 'Limite gratuito da IA atingido, tente daqui a pouco' : `IA respondeu ${r.status}: ${msg}`);
+    const fallback = (process.env.AI_FALLBACK_MODEL || 'openai/gpt-oss-20b').trim();
+    const msgs = [{ role: 'system', content: SYSTEM }, ...cleanMessages(body.messages)];
+    const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    const call = async (mdl, temp) => {
+      const payload = { model: mdl, temperature: temp, messages: msgs };
+      if (/gpt-oss/.test(mdl)) payload.reasoning_effort = 'medium';
+      if (tools.length) { payload.tools = tools; payload.tool_choice = 'auto'; }
+      const r = await fetch(`${base}/chat/completions`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, body: JSON.stringify(payload) });
+      const text = await r.text();
+      let jj; try { jj = JSON.parse(text); } catch { jj = null; }
+      const msg = (jj && jj.error && (jj.error.message || jj.error)) || text.slice(0, 200);
+      const wait = Number(r.headers.get('retry-after')) || Number((String(msg).match(/try again in ([\d.]+)s/) || [])[1]) || 4;
+      return { ok: r.ok, status: r.status, j: jj, msg: String(msg), wait };
+    };
+    // a IA às vezes erra o formato da ferramenta (400) ou bate no limite por minuto (429): tenta de novo,
+    // esperando o tempo que ela pede, e no fim cai para um modelo menor com limite separado
+    let out, used = model;
+    const plan = [[model, 0.3], [model, 0.1], [model, 0.1], [fallback, 0.2], [fallback, 0.1]];
+    const t0 = Date.now();
+    for (const [mdl, temp] of plan) {
+      if (mdl === fallback && fallback === model) continue;
+      out = await call(mdl, temp); used = mdl;
+      if (out.ok) break;
+      const toolFmt = out.status === 400 && /tool|parse|json/i.test(out.msg);
+      if (!(out.status === 429 || toolFmt || out.status >= 500)) break;
+      console.log('chat retry', mdl, out.status, out.msg.slice(0, 120));
+      if (out.status === 429 && mdl === model) { const w = Math.min(out.wait, 8) * 1000; if (Date.now() - t0 + w < 18000) await sleep(w); }
     }
+    if (!out.ok) throw new HttpError(out.status === 429 ? 429 : 502, out.status === 429 ? 'Limite gratuito da IA atingido, tente daqui a pouco' : `IA respondeu ${out.status}: ${out.msg}`);
+    const j = out.j;
     const m = (j && j.choices && j.choices[0] && j.choices[0].message) || {};
     const message = { role: 'assistant', content: m.content || '' };
     if (Array.isArray(m.tool_calls) && m.tool_calls.length) message.tool_calls = m.tool_calls.map((tc) => ({ id: tc.id, type: 'function', function: { name: tc.function.name, arguments: tc.function.arguments || '{}' } }));
-    res.status(200).json({ message, model });
+    res.status(200).json({ message, model: used });
   } catch (e) {
     console.error(e);
     res.status(e.status || 500).json({ error: e.message || 'Erro' });
