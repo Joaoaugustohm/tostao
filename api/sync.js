@@ -42,10 +42,16 @@ function sb() {
       }
       return null;
     },
+    async deleteIds(uid, ids) {
+      if (!ids.length) return 0;
+      const list = ids.map((x) => `"${String(x).replace(/"/g, '')}"`).join(',');
+      const r = await j(`${url}/rest/v1/transactions?user_id=eq.${uid}&id=in.(${encodeURIComponent(list)})`, { method: 'DELETE', headers: { ...h, Prefer: 'return=representation' } });
+      return (r || []).length;
+    },
     async existing(uid, from) {
       const out = [];
       for (let off = 0; off < 20000; off += 1000) {
-        const r = await j(`${url}/rest/v1/transactions?user_id=eq.${uid}&date=gte.${from}&select=id,date,amount,account,description&order=id&limit=1000&offset=${off}`, { headers: h });
+        const r = await j(`${url}/rest/v1/transactions?user_id=eq.${uid}&date=gte.${from}&select=id,date,amount,account,description,inst,cat&order=id&limit=1000&offset=${off}`, { headers: h });
         out.push(...r);
         if (r.length < 1000) break;
       }
@@ -267,6 +273,18 @@ async function runSync(uid, days, refresh = false) { // itens do Meu Pluggy não
   try { ex = await db.existing(uid, from); } catch (e) { console.log('existing erro:', (e.message || '').slice(0, 120)); }
   for (const e of ex) { haveIds.add(e.id); have.set(nk(e), (have.get(nk(e)) || 0) + 1); }
   for (const r of rows) if (haveIds.has(r.id)) have.set(nk(r), (have.get(nk(r)) || 0) - 1); // essas já casam pelo ID
+  // parcela de cartão que o banco mandou de novo com outra data e outro ID (ex.: 30/11 → 05/12):
+  // fica a versão nova (data e fatura certas) e a antiga sai, mantendo a categoria escolhida
+  const ik = (r) => r.inst && r.inst.of > 1 ? [r.account, Number(r.amount).toFixed(2), r.inst.n, r.inst.of, String(r.description).toLowerCase()].join('|') : null;
+  const curIds = new Set(rows.map((r) => r.id)), oldInst = new Map();
+  for (const e of ex) { const k = ik(e); if (k && !curIds.has(e.id) && !ign[e.id]) oldInst.set(k, e); }
+  const redated = [];
+  for (const r of rows) {
+    if (haveIds.has(r.id) || ign[r.id]) continue;
+    const k = ik(r), o = k && oldInst.get(k);
+    if (o) { oldInst.delete(k); redated.push(o.id); if (o.cat) r.cat = o.cat; have.set(nk(o), (have.get(nk(o)) || 0) - 1); }
+  }
+  if (redated.length) { try { console.log('parcelas com nova data', await db.deleteIds(uid, redated)); } catch (e) { console.log('redate erro:', (e.message || '').slice(0, 120)); } }
   const seenNew = new Map();
   let dup = 0;
   const keep = rows.filter((r) => {
