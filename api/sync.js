@@ -170,6 +170,7 @@ async function runSync(uid, days, refresh = false) { // itens do Meu Pluggy não
   const billYm = {};
   const fxRows = [];
   const report = [];
+  const banks = {};
 
   if (!ownerName) {
     for (const item of items) {
@@ -179,9 +180,10 @@ async function runSync(uid, days, refresh = false) { // itens do Meu Pluggy não
   const owner = TC.ownerFrom(ownerName);
   await Promise.all(items.map(async (item) => {
     // pede ao Pluggy para buscar dados novos se a última atualização tiver mais de 3 h, e espera terminar (até ~2 min)
+    let it = null;
     try {
       const ip = `/items/${encodeURIComponent(item)}`;
-      let it = await P(key, ip);
+      it = await P(key, ip);
       const log = (tag) => console.log(tag, JSON.stringify({ id: item, status: it.status, executionStatus: it.executionStatus, lastUpdatedAt: it.lastUpdatedAt, nextAutoSyncAt: it.nextAutoSyncAt, error: it.error && (it.error.code || it.error.message) }));
       log('item');
       const age = Date.now() - new Date(it.lastUpdatedAt || 0).getTime();
@@ -194,6 +196,10 @@ async function runSync(uid, days, refresh = false) { // itens do Meu Pluggy não
     } catch (e) { console.log('item', item, 'erro ao atualizar:', (e.message || '').slice(0, 160)); }
     const accs = (await P(key, `/accounts?itemId=${encodeURIComponent(item)}`)).results || [];
     const names = accountNames(accs);
+    if (it) { // quando o Pluggy atualizou esse banco pela última vez (o Assistente responde com isso)
+      const bn = (it.connector && it.connector.name) || (accs[0] && (accs[0].marketingName || accs[0].name)) || item;
+      banks[bn] = { atualizado: it.lastUpdatedAt || null, status: it.status || null, proxima: it.nextAutoSyncAt || null, erro: (it.error && (it.error.code || it.error.message)) || null, contas: accs.map((a) => names[a.id]) };
+    }
     for (const acc of accs) {
       const name = names[acc.id];
       if ((settings.removedAcc || {})[name]) continue; // conta que você removeu no app
@@ -302,7 +308,7 @@ async function runSync(uid, days, refresh = false) { // itens do Meu Pluggy não
   console.log('faturas', JSON.stringify({ comFatura: rows.filter(r => r.bill).length, atualizadas: faturadas }));
   const now = new Date().toISOString();
   const fresh = await db.getSettings(uid); // relê para não apagar algo que o app salvou no meio do caminho
-  await db.saveSettings(uid, { ...fresh, ownerName: ownerName || fresh.ownerName || '', owner, cards: { ...(fresh.cards || {}), ...cards }, balances, lastSync: now, lastSyncNew: novas });
+  await db.saveSettings(uid, { ...fresh, ownerName: ownerName || fresh.ownerName || '', owner, cards: { ...(fresh.cards || {}), ...cards }, balances, banks: { ...(fresh.banks || {}), ...banks }, lastSync: now, lastSyncNew: novas });
   return { ok: true, novas, lidas: rows.length, contas: report, desde: from, em: now };
 }
 
